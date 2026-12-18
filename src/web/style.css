@@ -259,3 +259,23 @@ h3 { font-family: var(--tt-font); color: var(--gold2); font-weight: 400; font-si
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #3a3128; border-radius: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 700px) {
+  .topbar { gap: 8px; padding: 8px 10px; }
+  .base-pick { min-width: 0; flex-wrap: wrap; flex: 1 1 100%; order: 2; }
+  .base-pick select { max-width: none; flex: 1; }
+  .actions { order: 3; }
+  .base-pick input[list] { min-width: 120px; }
+  .actions { flex-wrap: wrap; }
+  .stage { padding: 12px 8px; }
+  .tooltip { min-width: 0; width: 100%; font-size: 15px; }
+  .pool-cols { grid-template-columns: 1fr; }
+  .sim .kpis { grid-template-columns: repeat(2, 1fr); }
+  .reveal .reveal-opts { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .ctip { right: auto; left: 0; top: calc(100% + 6px); }
+  .grid .slot:nth-child(n+5) .ctip { left: auto; right: 0; }
+}
+html, body { overflow-x: hidden; }
