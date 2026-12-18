@@ -65,9 +65,9 @@ function fitScore(mod: RawMod, vals: number[]): number {
 }
 
 /** Try to match mod mi starting at lines[i]; returns values if every line matches. */
-function tryMatch(gd: GameData, mi: number, lines: string[], i: number): number[] | null {
+export function tryMatch(gd: GameData, mi: number, lines: string[], i: number): number[] | null {
   const res = modRegexes(gd, mi);
-  if (i + res.length > lines.length) return null;
+  if (!res.length || i + res.length > lines.length) return null;
   const mod = gd.mods[mi];
   const toks = lineTokens(mod);
   const vals: number[] = new Array(mod.r.length);

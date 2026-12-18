@@ -2,6 +2,7 @@
 // local modifiers and quality.
 import type { GameData } from './data';
 import { Item, statValues } from './item';
+import { socketedRolls } from './runes';
 
 export interface PropLine { label: string; value: string; aug: boolean; color?: string }
 
@@ -11,6 +12,11 @@ export function computeProps(gd: GameData, it: Item): { props: PropLine[]; reqs:
   const st: Record<string, number> = {};
   for (const r of [...it.implicits, ...it.mods, ...it.enchants]) {
     for (const [k, v] of Object.entries(statValues(gd, r))) st[k] = (st[k] ?? 0) + v;
+  }
+  // socketed runes / soul cores, scaled by "increased effect of Socketed Augments"
+  const sockMult = 1 + (st['local_socketed_items_effect_+%'] ?? 0) / 100;
+  for (const r of socketedRolls(gd, it)) {
+    for (const [k, v] of Object.entries(statValues(gd, r))) st[k] = (st[k] ?? 0) + v * sockMult;
   }
   const props: PropLine[] = [];
   const q = it.quality || 0;

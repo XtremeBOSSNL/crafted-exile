@@ -68,7 +68,7 @@ export function App() {
             </div>
             {preview && (
               <div class="item-wrap preview">
-                <div class="preview-label">Foreseen result</div>
+                <div class="preview-label">{it.foresee ? 'Foreseen result' : 'Preview'}</div>
                 <ItemTooltip gd={g} it={preview} adv={showTiers.value} compare={it} />
               </div>
             )}

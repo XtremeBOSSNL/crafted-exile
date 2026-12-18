@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import {
   CraftEngine, CraftSession, GameData, counts, decodeShare, encodeShare, familiesOn, fromPayload, modLines, newItem,
-  parseItemText, runStrategy, toPayload,
+  parseItemText, runStrategy, toPayload, computeProps,
 } from '../src/engine';
 
 const gd = new GameData(JSON.parse(readFileSync(new URL('../public/data/game.json', import.meta.url), 'utf8')));
@@ -180,5 +180,18 @@ describe('quality & sockets', () => {
     const code = await encodeShare(toPayload(s));
     const s2 = fromPayload(eng, await decodeShare(code));
     expect(s2.item.qtype).toBe('life');
+  });
+});
+
+describe('runes affect properties', () => {
+  it('an Iron Rune raises energy shield on int boots', () => {
+    const pg = 'Boots_int';
+    const b = gd.bases.findIndex((x) => x.p === pg && x.pr.energy_shield);
+    const s = CraftSession.fresh(eng, b, 82, 1);
+    const before = computeProps(gd, s.item).props.find((p) => p.label === 'Energy Shield')!.value;
+    s.apply('artificer');
+    s.apply('sock:Greater Iron Rune');
+    const after = computeProps(gd, s.item).props.find((p) => p.label === 'Energy Shield')!.value;
+    expect(+after).toBeGreaterThan(+before);
   });
 });

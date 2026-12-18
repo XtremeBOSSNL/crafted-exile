@@ -103,6 +103,6 @@ Deployment: `.github/workflows/deploy.yml` fetches prices, tests, builds and pub
 - Omen of Sanctification scales values by a random 80–120%.
 - Unique items can be displayed but not crafted.
 - Quality currencies and catalysts add 5% / 2% / 1% on normal / magic / rare items (max 20%); switching catalyst type resets quality.
-- Rune effects are shown on the item but not yet folded into the computed defence/damage numbers.
+- Rune effects that touch item properties (defences, added damage, attack speed, crit...) are folded into the tooltip numbers; other rune effects are shown as text.
 
 Fan-made; not affiliated with or endorsed by Grinding Gear Games.

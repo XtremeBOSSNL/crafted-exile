@@ -48,6 +48,7 @@ export function ItemTooltip({ gd, it, adv, compare }: { gd: GameData; it: Item; 
   const b = gd.bases[it.base];
   const names = displayName(gd, it);
   const { props, reqs } = computeProps(gd, it);
+  const prevProps = compare ? new Map(computeProps(gd, compare).props.map((p) => [p.label, p.value])) : undefined;
   const prevIds = compare ? new Set(compare.mods.map((r) => r.m + ':' + (r.side ?? ''))) : undefined;
   return (
     <div class={`tooltip r-${it.rarity}${names.length > 1 ? ' double' : ''}`}>
@@ -62,6 +63,7 @@ export function ItemTooltip({ gd, it, adv, compare }: { gd: GameData; it: Item; 
           <div class="prop" key={i}>
             <span class="dim">{p.label}: </span>
             <span class={p.aug ? 'aug' : 'val'} style={p.color ? { color: p.color } : undefined}>{p.value}</span>
+            {prevProps && prevProps.get(p.label) !== undefined && prevProps.get(p.label) !== p.value && <span class="was"> (was {prevProps.get(p.label)})</span>}
           </div>
         ))}
         {(it.sockets ?? 0) > 0 && (

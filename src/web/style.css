@@ -285,3 +285,4 @@ html, body { overflow-x: hidden; }
 .aug-search { width: 100%; margin-bottom: 6px; }
 button.linkish { background: none; border: 0; color: var(--gold2); padding: 4px 0; font-size: 12px; }
 .hother { color: #c9b98a; }
+.prop .was { color: #7f9f7f; font-family: var(--ui-font); font-size: 12px; }

@@ -33,7 +33,8 @@ function Slot({ c }: { c: CurrencyDef }) {
   const spent = s.spent[c.name];
   const onEnter = () => {
     setHover(true);
-    if (!why && s.item.foresee && c.id !== 'reveal' && c.id !== 'hinekora') hoverPreview.value = s.preview(c.id, [...omens.value]);
+    const deterministic = c.group === 'quality' || c.group === 'catalyst' || c.group === 'augment';
+    if (!why && (deterministic || (s.item.foresee && c.id !== 'reveal' && c.id !== 'hinekora'))) hoverPreview.value = s.preview(c.id, [...omens.value]);
   };
   const onLeave = () => { setHover(false); hoverPreview.value = null; };
   const onClick = (e: MouseEvent) => {
