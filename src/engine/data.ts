@@ -22,6 +22,7 @@ export interface RawPage {
   des: [number, number][]; // desecrated-only mods
   ess: Record<string, number>; // essence/alloy name -> modIndex
   cor: [number, number][]; // corruption enchantments
+  sock?: Record<string, string>; // rune / soul core name -> effect text on this item class
   est?: number; // 1 = weights estimated (poe2db had none for this class)
 }
 

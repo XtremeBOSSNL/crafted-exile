@@ -3,6 +3,7 @@
 import type { GameData, RawMod } from './data';
 import type { Item, ModRoll, Rarity } from './item';
 import { rollValues } from './item';
+import { QTYPE_LABEL } from './crafting';
 
 export interface ParseResult { item: Item; warnings: string[] }
 
@@ -122,11 +123,19 @@ export function parseItemText(gd: GameData, text: string): ParseResult {
   if (base === undefined) throw new Error(`Unknown or unsupported base type: ${names.join(' / ') || '(empty)'}`);
 
   // ---- item level, flags
-  let ilvl = 82, quality = 0, corrupted = false, sanctified = false, mirrored = false;
+  let ilvl = 82, quality = 0, corrupted = false, sanctified = false, mirrored = false, sockets = 0;
+  let qtype: string | undefined;
   for (const sec of sections) for (const l of sec) {
     let m;
     if ((m = l.match(/^Item Level:\s*(\d+)/i))) ilvl = +m[1];
-    if ((m = l.match(/^Quality(?: \([^)]*\))?:\s*\+?(\d+)%/i))) quality = +m[1];
+    if ((m = l.match(/^Quality(?: \(([^)]*)\))?:\s*\+?(\d+)%/i))) {
+      quality = +m[2];
+      if (m[1]) {
+        const w = m[1].replace(/ Modifiers?$/i, '').toLowerCase();
+        for (const [t, lbl] of QTYPE_LABEL) if (lbl.toLowerCase() === w || (w.startsWith('defence') && t === 'defences')) qtype = t;
+      }
+    }
+    if ((m = l.match(/^Sockets:\s*(.+)$/i))) sockets = m[1].trim().split(/\s+/).length;
     if (/^Corrupted$/i.test(l)) corrupted = true;
     if (/^Sanctified$/i.test(l)) sanctified = true;
     if (/^Mirrored$/i.test(l)) mirrored = true;
@@ -136,6 +145,7 @@ export function parseItemText(gd: GameData, text: string): ParseResult {
   const ilvlSec = sections.findIndex((s) => s.some((l) => /^Item Level:/i.test(l)));
   const modSecs = sections.slice(ilvlSec >= 0 ? ilvlSec + 1 : 1);
   const implicitLines: string[] = [];
+  const runeLines: string[] = [];
   const explicit: { text: string; tags: string[]; header?: string }[] = [];
   const isNoise = (l: string) => /^(Corrupted|Mirrored|Sanctified|Unidentified|Note:|Split|Unmodifiable)/i.test(l) || /^[A-Z][\w' ]+:\s/.test(l) && !/^Grants Skill:/i.test(l);
   for (const sec of modSecs) {
@@ -144,7 +154,8 @@ export function parseItemText(gd: GameData, text: string): ParseResult {
       if (l.startsWith('{')) { header = l; if (/Implicit/i.test(l)) header = 'implicit'; continue; }
       if (isNoise(l)) continue;
       const c = cleanLine(l);
-      if (c.tags.includes('rune') || c.tags.includes('enchant') || c.tags.includes('augmented')) continue;
+      if (c.tags.includes('rune')) { runeLines.push(c.text); continue; }
+      if (c.tags.includes('enchant') || c.tags.includes('augmented')) continue;
       if (c.tags.includes('implicit') || header === 'implicit') { implicitLines.push(c.text); continue; }
       // flavour text in quotes / long prose without numbers on uniques -> skip
       explicit.push({ ...c, header });
@@ -203,11 +214,25 @@ export function parseItemText(gd: GameData, text: string): ParseResult {
     return r;
   });
 
+  // runes: match rune lines to the socketables of this item class (greedy, by full text)
+  const sock = gd.page(base).sock ?? {};
+  const runes: string[] = [];
+  let rl = [...runeLines];
+  const entries = Object.entries(sock).sort((a, b) => b[1].length - a[1].length);
+  while (rl.length) {
+    const hit = entries.find(([, t]) => { const ls = t.split('\n'); return ls.every((x, k) => rl[k]?.toLowerCase() === x.toLowerCase()); });
+    if (!hit) { warnings.push(`Unrecognised rune line: "${rl[0]}"`); rl = rl.slice(1); continue; }
+    runes.push(hit[0]);
+    rl = rl.slice(hit[1].split('\n').length);
+  }
   if (rarity === 'unique') warnings.push('Unique items are shown but uniques cannot be crafted on');
   const item: Item = {
     base, ilvl, rarity, quality, implicits, mods, enchants: [],
     name: rarity === 'rare' || rarity === 'unique' ? names[0] : undefined,
     corrupted, sanctified, mirrored,
+    sockets: Math.max(sockets, runes.length) || undefined,
+    runes: runes.length ? runes : undefined,
+    qtype,
   };
   const pre = mods.filter((r) => (r.un ? r.side === 0 : gd.mods[r.m].g === 'prefix')).length;
   const suf = mods.length - pre;

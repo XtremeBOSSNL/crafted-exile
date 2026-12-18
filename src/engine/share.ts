@@ -7,7 +7,7 @@ import type { Item, ModRoll } from './item';
 import { Action, CraftEngine, CraftSession } from './session';
 
 type CRoll = [string, number[], number?]; // [modId, values, flags]
-interface CItem { b: string; l: number; r: string; n?: string; q?: number; i?: CRoll[]; m?: CRoll[]; e?: CRoll[]; c?: 1; s?: number; x?: 1 }
+interface CItem { b: string; l: number; r: string; n?: string; q?: number; qt?: string; i?: CRoll[]; m?: CRoll[]; e?: CRoll[]; c?: 1; s?: number; k?: string[]; x?: 1 }
 export interface SharePayload { v: 1; d: string; s: number; i: CItem; a: (string | number | (string | number)[])[][]; t?: string }
 
 const FL = { fr: 1, ds: 2, un: 4, side: 8 };
@@ -42,6 +42,8 @@ export function encodeItem(gd: GameData, it: Item): CItem {
   if (it.enchants.length) c.e = it.enchants.map((r) => encRoll(gd, r));
   if (it.corrupted) c.c = 1;
   if (it.sockets) c.s = it.sockets;
+  if (it.runes?.length) c.k = it.runes;
+  if (it.qtype) c.qt = it.qtype;
   if (it.sanctified) c.x = 1;
   return c;
 }
@@ -55,7 +57,7 @@ export function decodeItem(gd: GameData, c: CItem): Item {
     implicits: (c.i ?? []).map((r) => decRoll(gd, r)),
     mods: (c.m ?? []).map((r) => decRoll(gd, r)),
     enchants: (c.e ?? []).map((r) => decRoll(gd, r)),
-    corrupted: !!c.c, sockets: c.s, sanctified: !!c.x,
+    corrupted: !!c.c, sockets: c.s, sanctified: !!c.x, runes: c.k, qtype: c.qt,
   };
 }
 

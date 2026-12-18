@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { CurrencyDef } from '../../engine';
-import { OMENS, essenceKind, fmt, convert, priceOf } from '../../engine';
+import { OMENS, essenceKind, fmt, convert, maxSockets, priceOf } from '../../engine';
 import {
   applyCurrency, effectivePrices, eng, gd, hoverPreview, item, omens, revealOpen, session, tick, unit,
 } from '../state';
@@ -16,7 +16,7 @@ function Tip({ c, why }: { c: CurrencyDef; why: string | null }) {
   return (
     <div class="ctip">
       <div class="ctip-name">{c.name}</div>
-      <div class="ctip-desc">{c.desc}</div>
+      <div class="ctip-desc">{c.group === 'augment' ? (gd.value!.page(item.value!.base).sock?.[c.name] ?? c.desc) : c.desc}</div>
       {c.omens?.length ? <div class="ctip-omens">Affected by: {c.omens.map((o) => OMENS.find((x) => x.id === o)?.name.replace('Omen of ', '')).join(', ')}</div> : null}
       {why && <div class="ctip-why">✕ {why}</div>}
       {p !== undefined && c.id !== 'reveal' && <div class="ctip-price">{fmt(convert(effectivePrices.value, p, unit.value))} {unit.value.replace(' Orb', '')}</div>}
@@ -95,11 +95,19 @@ export function CurrencyPanel() {
   const g = gd.value!;
   const it = item.value!;
   const [showAllEss, setShowAllEss] = useState(false);
+  const [augQ, setAugQ] = useState('');
+  const [augAll, setAugAll] = useState(false);
   const page = g.page(it.base);
   const by = (grp: string) => e.currencies.filter((c) => c.group === grp);
   const essences = by('essence').filter((c) => showAllEss || page.ess[c.name] !== undefined);
   const alloys = by('alloy').filter((c) => showAllEss || page.ess[c.name] !== undefined);
   const omenGroups = [...new Set(OMENS.map((o) => o.for))];
+  const cls = g.bases[it.base].c;
+  const catalysts = by('catalyst').filter((c) => (cls === 'Jewel' ? c.name.startsWith('Refined') : (cls === 'Ring' || cls === 'Amulet') && !c.name.startsWith('Refined')));
+  const sockNames = Object.keys(page.sock ?? {});
+  const q = augQ.toLowerCase();
+  const augs = sockNames.filter((n) => !q || n.toLowerCase().includes(q) || (page.sock![n] ?? '').toLowerCase().includes(q));
+  const canSocket = maxSockets(g, it) > 0;
   return (
     <div class="currency-panel">
       <section>
@@ -110,6 +118,19 @@ export function CurrencyPanel() {
         <h3>Greater &amp; Perfect</h3>
         <div class="grid">{[...by('greater'), ...by('perfect')].map((c) => <Slot key={c.id} c={c} />)}</div>
       </section>
+      <section>
+        <h3>Quality &amp; sockets <span class="sub">{it.quality ? `${it.quality}% quality` : ''}{it.sockets ? ` · ${it.runes?.length ?? 0}/${it.sockets} sockets filled` : ''}</span></h3>
+        <div class="grid">{['scrap', 'whetstone', 'etcher', 'bauble', 'artificer'].map((id) => <Slot key={id} c={e.byId.get(id)!} />)}</div>
+        {catalysts.length > 0 && <div class="grid small" style={{ marginTop: '5px' }}>{catalysts.map((c) => <Slot key={c.id} c={c} />)}</div>}
+      </section>
+      {canSocket && sockNames.length > 0 && (
+        <section>
+          <h3>Runes &amp; soul cores <span class="sub">{it.sockets ? 'click to socket' : "add a socket first (Artificer's Orb)"}</span></h3>
+          <input class="aug-search" placeholder="search runes / effects… (fire, life, attack speed)" value={augQ} onInput={(ev) => setAugQ((ev.target as HTMLInputElement).value)} />
+          <div class="grid small">{(augAll || q ? augs : augs.slice(0, 36)).map((n) => <Slot key={n} c={e.byId.get('sock:' + n)!} />)}</div>
+          {!q && augs.length > 36 && <button class="linkish" onClick={() => setAugAll(!augAll)}>{augAll ? 'Show fewer' : `Show all ${augs.length}`}</button>}
+        </section>
+      )}
       <section>
         <h3>Omens <span class="sub">{omens.value.size ? `${omens.value.size} active` : 'click to activate'}</span></h3>
         {omenGroups.map((grp) => (

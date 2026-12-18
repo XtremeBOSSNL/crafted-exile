@@ -276,3 +276,12 @@ h3 { font-family: var(--tt-font); color: var(--gold2); font-weight: 400; font-si
 }
 .grid .slot:nth-child(n+5) .ctip { left: auto; right: 0; }
 html, body { overflow-x: hidden; }
+.mod.rune { color: #b4b4ff; }
+.mod.catalysed .mod-line { color: #a9a9ff; text-shadow: 0 0 6px rgba(136,136,255,.35); }
+.prop.sockets { display: flex; justify-content: center; align-items: center; gap: 4px; }
+.socket { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #6c6455; background: radial-gradient(circle, #1a1714 40%, #0b0a09 100%); display: inline-grid; place-items: center; overflow: hidden; }
+.socket.filled { border-color: #b4b4ff; }
+.socket img { width: 20px; height: 20px; }
+.aug-search { width: 100%; margin-bottom: 6px; }
+button.linkish { background: none; border: 0; color: var(--gold2); padding: 4px 0; font-size: 12px; }
+.hother { color: #c9b98a; }

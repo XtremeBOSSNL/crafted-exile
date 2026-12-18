@@ -27,7 +27,9 @@ export interface Item {
   sanctified?: boolean;
   mirrored?: boolean;
   foresee?: boolean; // Hinekora's Lock
-  sockets?: number;
+  sockets?: number; // augment sockets
+  runes?: string[]; // socketed augments (runes, soul cores), by name
+  qtype?: string; // catalyst quality type on jewellery/jewels (a mod tag, e.g. "life")
 }
 
 export function cloneItem(it: Item): Item {
@@ -36,7 +38,27 @@ export function cloneItem(it: Item): Item {
     implicits: it.implicits.map((r) => ({ ...r, v: [...r.v] })),
     mods: it.mods.map((r) => ({ ...r, v: [...r.v] })),
     enchants: it.enchants.map((r) => ({ ...r, v: [...r.v] })),
+    runes: it.runes ? [...it.runes] : undefined,
   };
+}
+
+const TWO_HAND = new Set(['Bow', 'Crossbow', 'Warstaff', 'Staff', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace', 'Talisman']);
+const NO_SOCKET = new Set(['Sceptre', 'TrapTool', 'Quiver']);
+/** Max augment sockets (Artificer's Orb) — corruption can add one more. */
+export function maxSockets(gd: GameData, it: Item): number {
+  const b = gd.bases[it.base];
+  if (b.cat !== 'weapon' && b.cat !== 'armour') return 0;
+  if (NO_SOCKET.has(b.c)) return 0;
+  if (TWO_HAND.has(b.c) || b.c === 'Body Armour') return 2;
+  return 1;
+}
+
+/** Catalyst quality: multiplier applied to a mod's values on jewellery */
+export function catalystMult(gd: GameData, it: Item, r: ModRoll): number {
+  if (!it.qtype || !it.quality || r.un || r.m < 0) return 1;
+  const tg = gd.mods[r.m]?.tg ?? [];
+  const match = it.qtype === 'defences' ? tg.some((t) => t === 'defences' || t === 'armour' || t === 'evasion' || t === 'energy_shield') : tg.includes(it.qtype);
+  return match ? 1 + it.quality / 100 : 1;
 }
 
 export function newItem(gd: GameData, base: number, ilvl: number, rng?: Rng): Item {
@@ -114,11 +136,16 @@ export function rollValues(gd: GameData, m: number, rng?: Rng, max = false): Mod
 }
 
 /** Render a mod roll to display lines. */
-export function modLines(gd: GameData, r: ModRoll): string[] {
+export function modLines(gd: GameData, r: ModRoll, mult = 1): string[] {
   if (r.un) return [r.side === 1 ? 'Unrevealed Desecrated Suffix' : 'Unrevealed Desecrated Prefix'];
   const mod = gd.mods[r.m];
   if (!mod) return ['<unknown modifier>'];
-  return renderTemplate(mod, r.v).split('\n').filter((l) => l.trim().length);
+  const vals = mult === 1 ? r.v : r.v.map((v, k) => {
+    const dec = mod.r[k]?.[2] ?? 0;
+    const p = Math.pow(10, dec);
+    return Math.trunc(v * mult * p) / p;
+  });
+  return renderTemplate(mod, vals).split('\n').filter((l) => l.trim().length);
 }
 
 export function renderTemplate(mod: RawMod, vals: number[]): string {

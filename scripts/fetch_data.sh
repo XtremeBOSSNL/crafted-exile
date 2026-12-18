@@ -12,5 +12,5 @@ curl -sSf $R/ | grep -oE 'PoE2 version [0-9.]+' | head -1 | sed 's/PoE2 version 
 UA="Mozilla/5.0 (CraftedExile data build; +https://github.com/XtremeBOSSNL/crafted-exile)"
 PAGES=$(curl -sSf -A "$UA" https://poe2db.tw/us/Modifiers | grep -oE 'href="/us/[A-Za-z_]+#ModifiersCalc"' | sed 's/href="\/us\///;s/#ModifiersCalc"//' | sort -u)
 for p in $PAGES; do curl -sSf -A "$UA" -o data-raw/poe2db/pages/$p.html "https://poe2db.tw/us/$p"; sleep 1; done
-for p in Stackable_Currency Omen Essence; do curl -sSf -A "$UA" -o data-raw/poe2db/currency/$p.html "https://poe2db.tw/us/$p"; sleep 1; done
+for p in Stackable_Currency Omen Essence Augment; do curl -sSf -A "$UA" -o data-raw/poe2db/currency/$p.html "https://poe2db.tw/us/$p"; sleep 1; done
 python3 scripts/build_icons.py

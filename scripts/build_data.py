@@ -216,7 +216,11 @@ for fname in sorted(os.listdir(page_dir)):
     if not mv:
         print('no ModsView in', page, file=sys.stderr); continue
     tags = page_tags.get(page, set()) | {mv['opt'].get('tags', '')}
-    rec = {'pool': [], 'des': [], 'ess': {}, 'cor': [], 'max': {}}
+    rec = {'pool': [], 'des': [], 'ess': {}, 'cor': [], 'sock': {}}
+    for e in mv.get('socketable', []):
+        rn = strip(e.get('Name', ''))
+        if rn and rn not in rec['sock']:
+            rec['sock'][rn] = strip(e.get('str', ''))
     for e in mv.get('normal', []):
         gen = 'prefix' if str(e['ModGenerationTypeID']) == '1' else 'suffix'
         mid = match(e, gen, tags)
@@ -302,7 +306,9 @@ ess_names = sorted({e for r in pages.values() for e in r['ess']})
 # keep only icons of currencies the simulator models, served locally from public/icons/
 src = open(os.path.join(ROOT, 'src', 'engine', 'crafting.ts')).read()
 used = set(ess_names) | set(re.findall(r"name: '([^']+)'", src)) | set(re.findall(r"'(Omen of [^']+)'", src)) \
-    | set(re.findall(r"\('[a-z_]+', '([^']+)'", src)) | {"Hinekora's Lock"}
+    | set(re.findall(r"\('[a-z_]+', '([^']+)'", src)) | {"Hinekora's Lock"} \
+    | {n for r in pages.values() for n in r['sock']} | {k for k in json.load(open(os.path.join(RAW, 'icons.json'))) if k.endswith(' Catalyst')} \
+    | {"Armourer's Scrap", "Blacksmith's Whetstone", "Arcanist's Etcher", "Glassblower's Bauble", "Artificer's Orb"}
 icons = {k: 'icons/' + v.split('/')[-1] for k, v in icons.items() if k in used}
 icon_dir = os.path.join(ROOT, 'public', 'icons')
 os.makedirs(icon_dir, exist_ok=True)

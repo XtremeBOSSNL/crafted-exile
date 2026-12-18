@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import type { ModRoll, Step } from '../../engine';
-import { modLines, OMEN_BY_ID } from '../../engine';
+import type { Item, ModRoll, Step } from '../../engine';
+import { modLines, OMEN_BY_ID, QTYPE_LABEL } from '../../engine';
 import { eng, gd, jumpTo, redo, session, tick, undo } from '../state';
 
 function short(r: ModRoll) {
@@ -8,14 +8,32 @@ function short(r: ModRoll) {
   return l.length > 46 ? l.slice(0, 44) + '…' : l;
 }
 
+function otherChanges(prev: Item | undefined, cur: Item): string[] {
+  if (!prev) return [];
+  const out: string[] = [];
+  if (prev.quality !== cur.quality || prev.qtype !== cur.qtype) out.push(`quality ${prev.quality}% → ${cur.quality}%${cur.qtype ? ` (${QTYPE_LABEL.get(cur.qtype)})` : ''}`);
+  if ((prev.sockets ?? 0) !== (cur.sockets ?? 0)) out.push(`sockets ${prev.sockets ?? 0} → ${cur.sockets ?? 0}`);
+  const pr = prev.runes?.length ?? 0;
+  if ((cur.runes?.length ?? 0) > pr) out.push(`socketed ${cur.runes!.slice(pr).join(', ')}`);
+  if (!prev.corrupted && cur.corrupted) out.push('corrupted');
+  if (prev.rarity !== cur.rarity) out.push(`${prev.rarity} → ${cur.rarity}`);
+  if (!prev.foresee && cur.foresee) out.push('foreseeing next currency');
+  if (!prev.mods.some((r) => r.fr) && cur.mods.some((r) => r.fr)) out.push('fractured a modifier');
+  return out;
+}
+
 function StepLine({ s, i, current }: { s: Step; i: number; current: boolean }) {
+  const ses = session.value!;
+  const prev = i === 0 ? ses.start : ses.steps[i - 1]?.item;
+  const other = otherChanges(prev, s.item);
   return (
     <div class={'hstep' + (current ? ' current' : '')} onClick={() => jumpTo(i)} title="Go back to this point">
       <span class="hnum">{i + 1}</span>
       <div class="hbody">
         {s.removed.map((r, k) => <div class="hrem" key={'r' + k}>− {short(r)}</div>)}
         {s.added.map((r, k) => <div class="hadd" key={'a' + k}>+ {short(r)}</div>)}
-        {!s.added.length && !s.removed.length && <div class="hnone">{s.log.join(' · ') || (s.a.c === 'divine' ? 'values rerolled' : 'no modifier change')}</div>}
+        {other.length > 0 && <div class="hother">{other.join(' · ')}</div>}
+        {!s.added.length && !s.removed.length && !other.length && <div class="hnone">{s.log.join(' · ') || (s.a.c === 'divine' ? 'values rerolled' : 'no modifier change')}</div>}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 
 import type { GameData, RawMod } from './data';
 import {
-  Item, ModRoll, cloneItem, counts, familiesOn, maxAffixes, openSides, rareName, rollValues, sideOf, tagsOn,
+  Item, ModRoll, cloneItem, counts, familiesOn, maxAffixes, maxSockets, openSides, rareName, rollValues, sideOf, tagsOn,
 } from './item';
 import type { Rng } from './rng';
 
@@ -19,7 +19,7 @@ export interface ApplyCtx {
 export interface CurrencyDef {
   id: string;
   name: string; // in-game name (also used for icons + prices)
-  group: 'basic' | 'greater' | 'perfect' | 'essence' | 'alloy' | 'desecration' | 'corruption' | 'special';
+  group: 'basic' | 'greater' | 'perfect' | 'essence' | 'alloy' | 'desecration' | 'corruption' | 'special' | 'quality' | 'catalyst' | 'augment';
   desc: string;
   omens?: string[]; // omens that modify this currency
   check(gd: GameData, it: Item, ctx: ApplyCtx): string | null; // null = usable; else reason
@@ -532,7 +532,7 @@ const vaal: CurrencyDef = {
       rerollValues(gd, it.mods, rng);
       rerollValues(gd, it.implicits, rng);
       ctx.log.push('Modifier values rerolled');
-    } else if (o === 'socket' && ['weapon', 'armour'].includes(gd.bases[it.base].cat)) {
+    } else if (o === 'socket' && maxSockets(gd, it) > 0) {
       it.sockets = (it.sockets ?? 0) + 1;
       ctx.log.push('Gained an Augment socket');
     } else {
@@ -568,6 +568,81 @@ const hinekora: CurrencyDef = {
   },
   apply(gd, it) { it.foresee = true; },
 };
+
+// ---------------------------------------------------------------- quality, catalysts, sockets
+/** quality gained per use: normal 5%, magic 2%, rare/unique 1% (max 20%) */
+export function qualityGain(it: Item) {
+  return it.rarity === 'normal' ? 5 : it.rarity === 'magic' ? 2 : 1;
+}
+const CASTER_WEAPONS = new Set(['Wand', 'Staff', 'Sceptre']);
+function qualityCurrency(id: string, name: string, desc: string, ok: (gd: GameData, it: Item) => boolean, what: string): CurrencyDef {
+  return {
+    id, name, group: 'quality', desc,
+    check(gd, it) {
+      const m = modifiable(it); if (m) return m;
+      if (!ok(gd, it)) return `Only for ${what}`;
+      if (it.quality >= 20) return 'Item is already at 20% quality';
+      return null;
+    },
+    apply(gd, it) { it.quality = Math.min(20, it.quality + qualityGain(it)); },
+  };
+}
+
+export const CATALYSTS: [string, string, string][] = [
+  ['Flesh', 'life', 'Life'], ['Neural', 'mana', 'Mana'], ['Carapace', 'defences', 'Defence'],
+  ["Uul-Netol's", 'physical', 'Physical'], ["Xoph's", 'fire', 'Fire'], ["Tul's", 'cold', 'Cold'], ["Esh's", 'lightning', 'Lightning'],
+  ["Chayula's", 'chaos', 'Chaos'], ['Reaver', 'attack', 'Attack'], ['Sibilant', 'caster', 'Caster'], ['Skittering', 'speed', 'Speed'],
+  ['Adaptive', 'attribute', 'Attribute'], ['Necrotic', 'minion', 'Minion'],
+];
+export const QTYPE_LABEL = new Map(CATALYSTS.map(([, t, l]) => [t, l]));
+
+function catalyst(prefix: string, tag: string, label: string, refined: boolean): CurrencyDef {
+  const name = `${refined ? 'Refined ' : ''}${prefix} Catalyst`;
+  return {
+    id: 'cat:' + name, name, group: 'catalyst',
+    desc: `Adds quality that enhances ${label} modifiers on a ${refined ? 'jewel' : 'ring or amulet'}. Replaces other quality types`,
+    check(gd, it) {
+      const m = modifiable(it); if (m) return m;
+      const c = gd.bases[it.base].c;
+      if (refined ? c !== 'Jewel' : c !== 'Ring' && c !== 'Amulet') return `Only for ${refined ? 'jewels' : 'rings and amulets'}`;
+      if (it.qtype === tag && it.quality >= 20) return 'Item is already at 20% quality';
+      return null;
+    },
+    apply(gd, it) {
+      if (it.qtype !== tag) { it.qtype = tag; it.quality = 0; }
+      it.quality = Math.min(20, it.quality + qualityGain(it));
+    },
+  };
+}
+
+const artificer: CurrencyDef = {
+  id: 'artificer', name: "Artificer's Orb", group: 'quality',
+  desc: 'Adds an Augment Socket to a Martial Weapon, wand, staff or Armour',
+  check(gd, it) {
+    const m = modifiable(it); if (m) return m;
+    const max = maxSockets(gd, it);
+    if (!max) return 'This item class cannot have sockets';
+    if ((it.sockets ?? 0) >= max) return `Item already has the maximum of ${max} socket${max > 1 ? 's' : ''}`;
+    return null;
+  },
+  apply(gd, it) { it.sockets = (it.sockets ?? 0) + 1; },
+};
+
+function augmentItem(name: string): CurrencyDef {
+  return {
+    id: 'sock:' + name, name, group: 'augment',
+    desc: 'Socket into an empty Augment Socket',
+    check(gd, it) {
+      if (it.mirrored) return 'Mirrored items cannot be modified';
+      const txt = gd.page(it.base).sock?.[name];
+      if (txt === undefined) return 'Cannot be socketed into this item class';
+      if (!it.sockets) return "Item has no sockets — use an Artificer's Orb";
+      if ((it.runes?.length ?? 0) >= it.sockets) return 'All sockets are filled';
+      return null;
+    },
+    apply(gd, it) { it.runes = [...(it.runes ?? []), name]; },
+  };
+}
 
 // ---------------------------------------------------------------- registry
 export const OMENS: OmenDef[] = [
@@ -636,8 +711,19 @@ export function buildCurrencies(gd: GameData): CurrencyDef[] {
     bone('ancient_collarbone', 'Ancient Collarbone', ['jewellery'], { minLevel: 40 }),
     bone('preserved_cranium', 'Preserved Cranium', ['jewel'], {}),
     reveal,
+    qualityCurrency('scrap', "Armourer's Scrap", 'Improves the quality of an armour', (gd, it) => gd.bases[it.base].cat === 'armour', 'armour'),
+    qualityCurrency('whetstone', "Blacksmith's Whetstone", 'Improves the quality of a martial weapon',
+      (gd, it) => gd.bases[it.base].cat === 'weapon' && !CASTER_WEAPONS.has(gd.bases[it.base].c) && gd.bases[it.base].c !== 'TrapTool', 'martial weapons'),
+    qualityCurrency('etcher', "Arcanist's Etcher", 'Improves the quality of a wand, staff or sceptre', (gd, it) => CASTER_WEAPONS.has(gd.bases[it.base].c), 'wands, staves and sceptres'),
+    qualityCurrency('bauble', "Glassblower's Bauble", 'Improves the quality of a flask', (gd, it) => ['flask', 'charm'].includes(gd.bases[it.base].cat), 'flasks and charms'),
+    artificer,
   ];
+  for (const [p, t, l] of CATALYSTS) list.push(catalyst(p, t, l, false));
+  for (const [p, t, l] of CATALYSTS) list.push(catalyst(p, t, l, true));
   for (const e of gd.raw.essences) list.push(essence(e));
+  const socks = new Set<string>();
+  for (const pg of Object.values(gd.raw.pages)) for (const n of Object.keys(pg.sock ?? {})) socks.add(n);
+  for (const n of [...socks].sort()) list.push(augmentItem(n));
   return list;
 }
 

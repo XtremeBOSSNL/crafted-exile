@@ -14,6 +14,8 @@
   - 28 omens (Whittling, Erasure, Exaltation, Coronation, Annulment, Alchemy, Crystallisation, Necromancy, Light, Abyssal Echoes, Sovereign/Liege/Blackblooded, Putrefaction, Blessed, Sanctification, Corruption, Homogenising…)
   - Essences (Lesser → Perfect, corrupted essences) and Alloys, per item class
   - Abyssal bones (Gnawed / Preserved / Ancient) + Well of Souls reveal (choose 1 of 3)
+  - Quality: Armourer's Scrap, Blacksmith's Whetstone, Arcanist's Etcher, Glassblower's Bauble, and all 26 catalysts (jewellery and Refined/jewel), with catalysed modifier values shown boosted
+  - Sockets: Artificer's Orb (max 2 on body armours and two-handers, 1 otherwise) and every rune / soul core / legacy rune with its per-class effect, searchable
 - **History with back/forward** — click any step to jump back. Repeated currency is collapsed (“Chaos Orb ×20”) and expandable to each individual roll.
 - **Cost tracking** — cost of the current path and total spent (including undone attempts) in Exalted/Chaos/Divine, with prices from poe.ninja refreshed every 3 hours. Click any price to override it.
 - **Price check** — opens an official trade search prefilled with the item's base and modifiers.
@@ -100,5 +102,7 @@ Deployment: `.github/workflows/deploy.yml` fetches prices, tests, builds and pub
 - Desecrated (Abyssal lord) modifiers have no published weights; they use a fixed weight when the Well of Souls rolls its three options.
 - Omen of Sanctification scales values by a random 80–120%.
 - Unique items can be displayed but not crafted.
+- Quality currencies and catalysts add 5% / 2% / 1% on normal / magic / rare items (max 20%); switching catalyst type resets quality.
+- Rune effects are shown on the item but not yet folded into the computed defence/damage numbers.
 
 Fan-made; not affiliated with or endorsed by Grinding Gear Games.

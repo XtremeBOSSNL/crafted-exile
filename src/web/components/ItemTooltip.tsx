@@ -1,5 +1,5 @@
 import type { GameData, Item, ModRoll } from '../../engine';
-import { computeProps, displayName, modLines, rangeText, rollQuality, sideOf } from '../../engine';
+import { QTYPE_LABEL, catalystMult, computeProps, displayName, modLines, rangeText, rollQuality, sideOf } from '../../engine';
 
 const CLASS_NAMES: Record<string, string> = {
   'Body Armour': 'Body Armours', Helmet: 'Helmets', Gloves: 'Gloves', Boots: 'Boots', Ring: 'Rings', Amulet: 'Amulets',
@@ -9,10 +9,11 @@ const CLASS_NAMES: Record<string, string> = {
 };
 
 function ModRow({ gd, it, r, adv, kind, highlight }: { gd: GameData; it: Item; r: ModRoll; adv: boolean; kind: 'imp' | 'exp' | 'ench'; highlight?: 'add' | 'none' }) {
-  const lines = modLines(gd, r);
+  const mult = kind === 'exp' ? catalystMult(gd, it, r) : 1;
+  const lines = modLines(gd, r, mult);
   const mod = r.m >= 0 ? gd.mods[r.m] : undefined;
   const tier = mod && kind === 'exp' ? gd.tier(gd.bases[it.base].p, r.m) : undefined;
-  const cls = ['mod', kind, r.fr ? 'fractured' : '', r.ds ? 'desecrated' : '', r.un ? 'unrevealed' : '', highlight === 'add' ? 'added' : ''].join(' ');
+  const cls = ['mod', kind, r.fr ? 'fractured' : '', r.ds ? 'desecrated' : '', r.un ? 'unrevealed' : '', highlight === 'add' ? 'added' : '', mult > 1 ? 'catalysed' : ''].join(' ');
   const side = sideOf(gd, r);
   const q = rollQuality(gd, r);
   return (
@@ -56,17 +57,31 @@ export function ItemTooltip({ gd, it, adv, compare }: { gd: GameData; it: Item; 
       </div>
       <div class="tt-body">
         <div class="prop dim">{CLASS_NAMES[b.c] ?? b.c}</div>
-        {it.quality > 0 && <div class="prop"><span class="dim">Quality: </span><span class="aug">+{it.quality}%</span></div>}
+        {it.quality > 0 && <div class="prop"><span class="dim">Quality{it.qtype ? ` (${QTYPE_LABEL.get(it.qtype)} Modifiers)` : ''}: </span><span class="aug">+{it.quality}%</span></div>}
         {props.map((p, i) => (
           <div class="prop" key={i}>
             <span class="dim">{p.label}: </span>
             <span class={p.aug ? 'aug' : 'val'} style={p.color ? { color: p.color } : undefined}>{p.value}</span>
           </div>
         ))}
-        {(it.sockets ?? 0) > 0 && <div class="prop"><span class="dim">Sockets: </span><span class="val">{'S '.repeat(it.sockets!).trim()}</span></div>}
+        {(it.sockets ?? 0) > 0 && (
+          <div class="prop sockets"><span class="dim">Sockets: </span>
+            {Array.from({ length: it.sockets! }, (_, i) => {
+              const rn = it.runes?.[i];
+              const ic = rn ? gd.icon(rn) : undefined;
+              return <span class={'socket' + (rn ? ' filled' : '')} key={i} title={rn ?? 'Empty Augment Socket'}>{ic ? <img src={ic} alt="" /> : null}</span>;
+            })}
+          </div>
+        )}
         {reqs && <><div class="sep" /><div class="prop dim">{reqs.replace(/(\d+)/g, '$1')}</div></>}
         <div class="sep" />
         <div class="prop"><span class="dim">Item Level: </span><span class="val">{it.ilvl}</span></div>
+        {(it.runes?.length ?? 0) > 0 && <>
+          <div class="sep" />
+          {it.runes!.map((rn, i) => (gd.page(it.base).sock?.[rn] ?? '').split('\n').map((l, k) => (
+            <div class="mod rune" key={i + ':' + k}>{l}{adv && k === 0 && <span class="tagnote"> ({rn})</span>}</div>
+          )))}
+        </>}
         {it.enchants.length > 0 && <><div class="sep" />{it.enchants.map((r, i) => <ModRow key={'e' + i} gd={gd} it={it} r={r} adv={adv} kind="ench" />)}</>}
         {it.implicits.length > 0 && it.implicits.some((r) => modLines(gd, r).length) && <>
           <div class="sep" />

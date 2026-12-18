@@ -147,3 +147,38 @@ describe('simulator', () => {
 });
 
 void newItem;
+
+describe('quality & sockets', () => {
+  it('quality currencies add 5/2/1% by rarity and cap at 20', () => {
+    const b = gd.findBase('Warlord Cuirass')!;
+    const s = CraftSession.fresh(eng, b, 82, 3);
+    s.apply('scrap');
+    expect(s.item.quality).toBe(5);
+    s.apply('transmute'); s.apply('scrap');
+    expect(s.item.quality).toBe(7);
+    while (!s.check('scrap')) s.apply('scrap');
+    expect(s.item.quality).toBe(20);
+    expect(s.check('whetstone')).toMatch(/Only/);
+  });
+  it('artificer respects max sockets and runes fill them', () => {
+    const b = gd.findBase('Warlord Cuirass')!;
+    const s = CraftSession.fresh(eng, b, 82, 3);
+    s.apply('artificer'); s.apply('artificer');
+    expect(s.check('artificer')).toMatch(/maximum/);
+    const rune = Object.keys(gd.page(b).sock!)[0];
+    s.apply('sock:' + rune); s.apply('sock:' + rune);
+    expect(s.item.runes).toEqual([rune, rune]);
+    expect(s.check('sock:' + rune)).toMatch(/filled/);
+    const ring = CraftSession.fresh(eng, gd.findBase('Iron Ring')!, 82, 3);
+    expect(ring.check('artificer')).toMatch(/cannot have sockets/);
+  });
+  it('catalysts set quality type on rings and boost matching mods', async () => {
+    const s = rare(5);
+    s.apply('cat:Flesh Catalyst');
+    expect(s.item.qtype).toBe('life');
+    expect(s.item.quality).toBe(1);
+    const code = await encodeShare(toPayload(s));
+    const s2 = fromPayload(eng, await decodeShare(code));
+    expect(s2.item.qtype).toBe('life');
+  });
+});
