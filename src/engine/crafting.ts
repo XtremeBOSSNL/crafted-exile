@@ -40,22 +40,34 @@ export interface RollOpts {
 }
 
 export function eligibleMods(gd: GameData, it: Item, o: RollOpts = {}): [number, number][] {
-  const page = gd.page(it.base);
-  const pool = o.pool ?? page.pool;
-  const fams = familiesOn(gd, it);
-  if (o.extraFamilies) for (const f of o.extraFamilies) fams.add(f);
-  const open = new Set(o.sides ?? openSides(gd, it));
+  const open = o.sides ?? openSides(gd, it);
+  const okP = open.includes(0), okS = open.includes(1);
   const out: [number, number][] = [];
-  for (const [i, w] of pool) {
-    const m = gd.mods[i];
-    if (m.l > it.ilvl) continue;
-    if (o.minLevel && m.l < o.minLevel) continue;
-    if (o.maxLevel && m.l > o.maxLevel) continue;
-    const side = m.g === 'prefix' ? 0 : m.g === 'suffix' ? 1 : -1;
-    if (side < 0 || !open.has(side as 0 | 1)) continue;
-    if (m.f.some((f) => fams.has(f))) continue;
-    if (o.tags && !m.tg.some((t) => o.tags!.has(t))) continue;
-    out.push([i, w]);
+  if (!okP && !okS) return out;
+  const blocked = new Set<number>();
+  for (const r of it.mods) if (r.m >= 0) for (const f of gd.modFams[r.m]) blocked.add(f);
+  if (o.extraFamilies) for (const f of o.extraFamilies) { const id = gd.famId.get(f); if (id !== undefined) blocked.add(id); }
+  const minL = o.minLevel ?? 0, maxL = Math.min(o.maxLevel ?? 999, it.ilvl);
+  if (o.pool) {
+    for (const [i, w] of o.pool) {
+      const m = gd.mods[i];
+      const side = m.g === 'prefix' ? 0 : m.g === 'suffix' ? 1 : -1;
+      if (side < 0 || (side === 0 ? !okP : !okS) || m.l > maxL || m.l < minL) continue;
+      if (gd.modFams[i].some((f) => blocked.has(f))) continue;
+      if (o.tags && !m.tg.some((t) => o.tags!.has(t))) continue;
+      out.push([i, w]);
+    }
+    return out;
+  }
+  const c = gd.compiled(gd.bases[it.base].p);
+  outer: for (let k = 0; k < c.n; k++) {
+    const lv = c.lvl[k];
+    if (lv > maxL || lv < minL) continue;
+    if (c.side[k] === 0 ? !okP : !okS) continue;
+    const fs = c.fam[k];
+    for (let j = 0; j < fs.length; j++) if (blocked.has(fs[j])) continue outer;
+    if (o.tags && !gd.mods[c.idx[k]].tg.some((t) => o.tags!.has(t))) continue;
+    out.push([c.idx[k], c.w[k]]);
   }
   return out;
 }

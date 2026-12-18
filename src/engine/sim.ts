@@ -123,6 +123,7 @@ export function startItem(eng: CraftEngine, s: Strategy): Item {
 /** Run one craft attempt; returns the session so callers can inspect history. */
 export function runOnce(eng: CraftEngine, s: Strategy, seed: number, start?: Item): { session: CraftSession; success: boolean } {
   const ses = new CraftSession(eng, start ?? startItem(eng, s), seed);
+  ses.fast = true;
   const max = s.maxActions ?? 1000;
   for (let k = 0; k < max; k++) {
     if (satisfies(eng.gd, ses.item, s.target)) return { session: ses, success: true };

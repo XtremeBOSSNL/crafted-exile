@@ -92,6 +92,7 @@ export class CraftSession {
   steps: Step[] = [];
   redoStack: Step[] = [];
   spent: Record<string, number> = {}; // everything ever consumed, incl. undone steps
+  fast = false; // headless sims: skip per-step mod diffs
 
   constructor(eng: CraftEngine, start: Item, seed = randomSeed()) {
     this.eng = eng;
@@ -144,7 +145,7 @@ export class CraftSession {
     const used = c.id === 'reveal' ? [] : [c.name];
     for (const o of ctx.used) used.push(OMEN_BY_ID.get(o)?.name ?? o);
     for (const u of used) this.spent[u] = (this.spent[u] ?? 0) + 1;
-    const { added, removed } = diffMods(before, item);
+    const { added, removed } = this.fast ? { added: [], removed: [] } : diffMods(before, item);
     const step: Step = { a, item, used, added, removed, log: ctx.log };
     this.steps.push(step);
     this.redoStack = [];

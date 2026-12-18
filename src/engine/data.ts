@@ -58,7 +58,16 @@ export const CDN = 'https://cdn.poe2db.tw/image/';
 export let ICON_BASE = './';
 export function setIconBase(b: string) { ICON_BASE = b; }
 
+export interface CompiledPool {
+  n: number;
+  idx: Int32Array; w: Float64Array; lvl: Int16Array; side: Int8Array; fam: number[][];
+}
+
 export class GameData {
+  /** family string -> small int, and per-mod family ids (fast exclusion checks) */
+  readonly famId = new Map<string, number>();
+  readonly modFams: number[][] = [];
+  private compiledCache = new Map<string, CompiledPool>();
   readonly raw: RawGameData;
   readonly mods: RawMod[];
   readonly bases: RawBase[];
@@ -72,7 +81,14 @@ export class GameData {
     this.raw = raw;
     this.mods = raw.mods;
     this.bases = raw.bases;
-    raw.mods.forEach((m, i) => this.modById.set(m.id, i));
+    raw.mods.forEach((m, i) => {
+      this.modById.set(m.id, i);
+      this.modFams[i] = m.f.map((f) => {
+        let id = this.famId.get(f);
+        if (id === undefined) this.famId.set(f, (id = this.famId.size));
+        return id;
+      });
+    });
     raw.bases.forEach((b, i) => {
       this.baseByName.set(b.n.toLowerCase(), i);
       this.baseById.set(b.id, i);
@@ -83,6 +99,21 @@ export class GameData {
 
   page(baseIdx: number): RawPage {
     return this.raw.pages[this.bases[baseIdx].p];
+  }
+
+  compiled(pageKey: string): CompiledPool {
+    let c = this.compiledCache.get(pageKey);
+    if (c) return c;
+    const pool = this.raw.pages[pageKey].pool.filter(([i]) => this.mods[i].g === 'prefix' || this.mods[i].g === 'suffix');
+    const n = pool.length;
+    c = { n, idx: new Int32Array(n), w: new Float64Array(n), lvl: new Int16Array(n), side: new Int8Array(n), fam: [] };
+    pool.forEach(([i, w], k) => {
+      c!.idx[k] = i; c!.w[k] = w; c!.lvl[k] = this.mods[i].l;
+      c!.side[k] = this.mods[i].g === 'prefix' ? 0 : 1;
+      c!.fam[k] = this.modFams[i];
+    });
+    this.compiledCache.set(pageKey, c);
+    return c;
   }
 
   icon(name: string): string | undefined {
