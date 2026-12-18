@@ -215,7 +215,7 @@ h3 { font-family: var(--tt-font); color: var(--gold2); font-weight: 400; font-si
 .omen-row { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .omen-label { width: 66px; flex-shrink: 0; font-size: 11px; color: var(--muted); text-align: right; }
 .ctip {
-  position: absolute; right: calc(100% + 8px); top: 0; width: 260px; z-index: 50; pointer-events: none;
+  position: absolute; left: 0; top: calc(100% + 6px); width: 260px; z-index: 50; pointer-events: none;
   background: rgba(8, 7, 6, .97); border: 1px solid var(--line2); padding: 8px 10px; text-align: left;
   box-shadow: 0 8px 30px #000;
 }
@@ -274,8 +274,5 @@ h3 { font-family: var(--tt-font); color: var(--gold2); font-weight: 400; font-si
   .sim .kpis { grid-template-columns: repeat(2, 1fr); }
   .reveal .reveal-opts { grid-template-columns: 1fr; }
 }
-@media (max-width: 1000px) {
-  .ctip { right: auto; left: 0; top: calc(100% + 6px); }
-  .grid .slot:nth-child(n+5) .ctip { left: auto; right: 0; }
-}
+.grid .slot:nth-child(n+5) .ctip { left: auto; right: 0; }
 html, body { overflow-x: hidden; }
