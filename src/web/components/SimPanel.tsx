@@ -11,7 +11,7 @@ function example(base: string, ilvl: number) {
     rules: [
       { if: { rarity: 'normal' }, use: 'transmute' },
       { if: { rarity: 'magic', lacks: { all: [{ text: 'maximum life', minTier: 2 }] } }, use: 'annul' },
-      { if: { rarity: 'magic', mods: 1 }, use: 'aug' },
+      { if: { rarity: 'magic', mods: [0, 1] }, use: 'aug' },
     ],
     maxActions: 2000,
   }, null, 2);

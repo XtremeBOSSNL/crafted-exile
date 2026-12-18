@@ -24,12 +24,22 @@ export const DEFAULT_PRICES: PriceTable = {
   },
 };
 
+// poe.ninja ids for currencies whose id is not simply the slug of their name
+const ALIASES: Record<string, string> = {
+  'Orb of Alchemy': 'alch', 'Orb of Annulment': 'annul', 'Orb of Augmentation': 'aug', 'Orb of Transmutation': 'transmute',
+  'Regal Orb': 'regal', 'Vaal Orb': 'vaal', 'Orb of Chance': 'chance', 'Mirror of Kalandra': 'mirror', 'Scroll of Wisdom': 'wisdom',
+  "Artificer's Orb": 'artificers', "Glassblower's Bauble": 'bauble', "Gemcutter's Prism": 'gcp', "Armourer's Scrap": 'scrap',
+  "Blacksmith's Whetstone": 'whetstone', "Arcanist's Etcher": 'etcher', 'Exalted Orb': 'exalted', 'Chaos Orb': 'chaos', 'Divine Orb': 'divine',
+};
+export function slug(name: string) {
+  return name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
 export function priceOf(p: PriceTable, name: string): number | undefined {
-  return p.ex[name];
+  return p.ex[name] ?? p.ex[slug(name)] ?? (ALIASES[name] ? p.ex[ALIASES[name]] : undefined);
 }
 
 export function convert(p: PriceTable, ex: number, unit: Unit): number {
-  const u = p.ex[unit] ?? DEFAULT_PRICES.ex[unit] ?? 1;
+  const u = priceOf(p, unit) ?? DEFAULT_PRICES.ex[unit] ?? 1;
   return ex / u;
 }
 

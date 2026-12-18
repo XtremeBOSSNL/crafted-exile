@@ -70,7 +70,7 @@ const res = runStrategy(eng, strategy, { runs: 10000, prices });
   "rules": [
     { "if": { "rarity": "normal" }, "use": "transmute" },
     { "if": { "rarity": "magic", "lacks": { "any": [{ "text": "maximum life", "minTier": 2 }] } }, "use": "annul" },
-    { "if": { "rarity": "magic", "mods": 1 }, "use": "aug" },
+    { "if": { "rarity": "magic", "mods": [0, 1] }, "use": "aug" },
     { "if": { "rarity": "magic" }, "use": "regal" },
     { "if": { "rarity": "rare", "openSuffix": true }, "use": "exalt", "omens": ["dextral_exaltation"] }
   ],

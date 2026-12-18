@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { CurrencyDef } from '../../engine';
-import { OMENS, essenceKind, fmt, convert } from '../../engine';
+import { OMENS, essenceKind, fmt, convert, priceOf } from '../../engine';
 import {
   applyCurrency, effectivePrices, eng, gd, hoverPreview, item, omens, revealOpen, session, tick, unit,
 } from '../state';
@@ -12,7 +12,7 @@ function Icon({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 function Tip({ c, why }: { c: CurrencyDef; why: string | null }) {
-  const p = effectivePrices.value.ex[c.name];
+  const p = priceOf(effectivePrices.value, c.name);
   return (
     <div class="ctip">
       <div class="ctip-name">{c.name}</div>
@@ -62,7 +62,7 @@ function OmenSlot({ id }: { id: string }) {
   const on = omens.value.has(id);
   const [hover, setHover] = useState(false);
   const relevant = item.value && session.value ? eng.value!.currencies.some((c) => c.omens?.includes(id) && !session.value!.check(c.id, [...omens.value, id])) : false;
-  const p = effectivePrices.value.ex[o.name];
+  const p = priceOf(effectivePrices.value, o.name);
   return (
     <div class={'slot omen' + (on ? ' active' : '') + (relevant ? '' : ' dim')}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { convert, fmt, totalCost, Unit } from '../../engine';
+import { convert, fmt, priceOf, totalCost, Unit } from '../../engine';
 import { effectivePrices, gd, prices, priceOverrides, save, session, tick, unit } from '../state';
 import { tradeUrl } from '../trade';
 
@@ -8,7 +8,7 @@ const UNITS: Unit[] = ['Exalted Orb', 'Chaos Orb', 'Divine Orb'];
 function Table({ counts, label }: { counts: Record<string, number>; label: string }) {
   const p = effectivePrices.value;
   const { ex, missing } = totalCost(p, counts);
-  const rows = Object.entries(counts).sort((a, b) => (p.ex[b[0]] ?? 0) * b[1] - (p.ex[a[0]] ?? 0) * a[1]);
+  const rows = Object.entries(counts).sort((a, b) => (priceOf(p, b[0]) ?? 0) * b[1] - (priceOf(p, a[0]) ?? 0) * a[1]);
   const [edit, setEdit] = useState<string | null>(null);
   return (
     <div class="cost-table">
@@ -17,7 +17,7 @@ function Table({ counts, label }: { counts: Record<string, number>; label: strin
         <b>{fmt(convert(p, ex, unit.value))} {unit.value.replace(' Orb', '')}</b>
       </div>
       {rows.map(([k, n]) => {
-        const v = p.ex[k];
+        const v = priceOf(p, k);
         const icon = gd.value!.icon(k);
         return (
           <div class="cost-row" key={k}>
@@ -63,7 +63,7 @@ export function CostPanel() {
       {JSON.stringify(path) !== JSON.stringify(s.spent) && <Table counts={s.spent} label="Total spent (incl. undone)" />}
       <div class="muted small price-src">
         Prices: {p.source}{p.league && p.league !== 'fallback' ? ` · ${p.league}` : ''}{p.updated ? ` · ${new Date(p.updated).toLocaleString()}` : ''}.
-        {' '}1 Divine ≈ {fmt(convert(effectivePrices.value, effectivePrices.value.ex['Divine Orb'] ?? 0, 'Exalted Orb'))} Ex · 1 Chaos ≈ {fmt(effectivePrices.value.ex['Chaos Orb'] ?? 0)} Ex
+        {' '}1 Divine ≈ {fmt(convert(effectivePrices.value, priceOf(effectivePrices.value, 'Divine Orb') ?? 0, 'Exalted Orb'))} Ex · 1 Chaos ≈ {fmt(priceOf(effectivePrices.value, 'Chaos Orb') ?? 0)} Ex
       </div>
       <a class="btn wide" href={tradeUrl(s.item)} target="_blank" rel="noopener">Price check this item on trade ↗</a>
     </div>

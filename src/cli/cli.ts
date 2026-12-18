@@ -7,7 +7,7 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
   CraftEngine, GameData, PriceTable, DEFAULT_PRICES, runStrategy, decodeShare, fromPayload, modLines, displayName, newItem,
-  addChances, fmt,
+  addChances, fmt, priceOf,
 } from '../engine';
 
 const args = process.argv.slice(2);
@@ -52,7 +52,7 @@ async function main() {
     if (has('json')) { console.log(JSON.stringify({ ...res, examples: undefined }, null, 2)); return; }
     console.log(`Runs ${res.runs} in ${Date.now() - t0} ms  (prices: ${prices.source} ${prices.league})`);
     console.log(`Success rate       ${(res.successRate * 100).toFixed(2)}%`);
-    console.log(`Cost per success   ${fmt(res.costPerSuccessEx)} ex  (${fmt(res.costPerSuccessEx / (prices.ex['Divine Orb'] ?? 230))} div)`);
+    console.log(`Cost per success   ${fmt(res.costPerSuccessEx)} ex  (${fmt(res.costPerSuccessEx / (priceOf(prices, 'Divine Orb') ?? 230))} div)`);
     console.log(`Median / p90       ${fmt(res.p50CostEx)} / ${fmt(res.p90CostEx)} ex`);
     console.log(`Avg actions        ${res.avgActions.toFixed(1)}`);
     console.log('Avg usage per attempt:');

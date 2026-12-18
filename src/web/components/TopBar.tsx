@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   deleteSave, gd, item, loadShareCode, newSession, notify, pasteText, saveCurrent, saves, session, shareLink, showTiers, save, tick, title,
 } from '../state';
@@ -11,6 +11,9 @@ export function TopBar({ onPanel }: { onPanel: (p: string) => void }) {
   const [cls, setCls] = useState(g.bases[it.base].c);
   const [baseName, setBaseName] = useState(g.bases[it.base].n);
   const [ilvl, setIlvl] = useState(it.ilvl);
+  useEffect(() => {
+    setCls(g.bases[it.base].c); setBaseName(g.bases[it.base].n); setIlvl(it.ilvl);
+  }, [it.base, it.ilvl]);
   const list = useMemo(() => g.bases.filter((b) => b.c === cls).sort((a, b) => b.dl - a.dl), [cls, g]);
   const create = (name = baseName, lvl = ilvl) => {
     const b = g.findBase(name);

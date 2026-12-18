@@ -26,7 +26,7 @@ async function prices() {
   for (const type of TYPES) {
     try {
       const j = await get(`${BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
-      const names = new Map((j.core?.items ?? j.items ?? []).map((i) => [i.id, i.name]));
+      const names = new Map([...(j.items ?? []), ...(j.core?.items ?? [])].filter((i) => i && i.id).map((i) => [i.id, i.name ?? i.text ?? i.id]));
       if (!primaryName && j.core?.primary) primaryName = names.get(j.core.primary) ?? j.core.primary;
       for (const l of j.lines ?? []) {
         const n = names.get(l.id) ?? l.id;
