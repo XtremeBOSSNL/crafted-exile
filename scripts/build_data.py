@@ -299,6 +299,19 @@ out_bases = sorted(seen.values(), key=lambda x: (x['c'], x['dl'], x['n']))
 
 icons = json.load(open(os.path.join(RAW, 'icons.json'))) if os.path.exists(os.path.join(RAW, 'icons.json')) else {}
 ess_names = sorted({e for r in pages.values() for e in r['ess']})
+# keep only icons of currencies the simulator models, served locally from public/icons/
+src = open(os.path.join(ROOT, 'src', 'engine', 'crafting.ts')).read()
+used = set(ess_names) | set(re.findall(r"name: '([^']+)'", src)) | set(re.findall(r"'(Omen of [^']+)'", src)) \
+    | set(re.findall(r"\('[a-z_]+', '([^']+)'", src)) | {"Hinekora's Lock"}
+icons = {k: 'icons/' + v.split('/')[-1] for k, v in icons.items() if k in used}
+icon_dir = os.path.join(ROOT, 'public', 'icons')
+os.makedirs(icon_dir, exist_ok=True)
+src_paths = {v.split('/')[-1]: v for v in json.load(open(os.path.join(RAW, 'icons.json'))).values()}
+import subprocess
+for rel in set(icons.values()):
+    f = os.path.join(ROOT, 'public', rel)
+    if not os.path.exists(f):
+        subprocess.run(['curl', '-sSf', '-o', f, 'https://cdn.poe2db.tw/image/' + src_paths[rel.split('/')[-1]]], check=False)
 data = {
     'version': VERSION,
     'icons': icons,

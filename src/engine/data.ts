@@ -54,6 +54,9 @@ export interface RawGameData {
 export interface TierInfo { tier: number; of: number }
 
 export const CDN = 'https://cdn.poe2db.tw/image/';
+/** where local currency icons are served from (relative to the page) */
+export let ICON_BASE = './';
+export function setIconBase(b: string) { ICON_BASE = b; }
 
 export class GameData {
   readonly raw: RawGameData;
@@ -84,7 +87,8 @@ export class GameData {
 
   icon(name: string): string | undefined {
     const p = this.raw.icons[name];
-    return p ? CDN + p : undefined;
+    if (!p) return undefined;
+    return p.startsWith('icons/') ? ICON_BASE + p : CDN + p;
   }
 
   baseIcon(baseIdx: number): string | undefined {
