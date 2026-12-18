@@ -1,0 +1,15 @@
+{
+  "base": "Iron Ring",
+  "ilvl": 82,
+  "target": { "all": [{ "text": "maximum life", "minTier": 2 }, { "text": "% to fire resistance", "minTier": 2 }] },
+  "rules": [
+    { "if": { "rarity": "normal" }, "use": "transmute" },
+    { "if": { "rarity": "magic", "lacks": { "any": [{ "text": "maximum life", "minTier": 2 }, { "text": "% to fire resistance", "minTier": 2 }] } }, "use": "annul" },
+    { "if": { "rarity": "magic", "mods": 1 }, "use": "aug" },
+    { "if": { "rarity": "magic" }, "use": "regal" },
+    { "if": { "rarity": "rare", "openPrefix": true, "lacks": { "all": [{ "text": "maximum life", "minTier": 2 }] } }, "use": "exalt", "omens": ["sinistral_exaltation"] },
+    { "if": { "rarity": "rare", "openSuffix": true, "lacks": { "all": [{ "text": "% to fire resistance", "minTier": 2 }] } }, "use": "exalt", "omens": ["dextral_exaltation"] },
+    { "if": { "rarity": "rare" }, "use": "chaos" }
+  ],
+  "maxActions": 3000
+}

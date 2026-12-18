@@ -1,0 +1,104 @@
+# CraftedExile
+
+**Path of Exile 2 crafting simulator** — practise crafts on items with the game's real modifier pool, see what every currency can do to your item, track what a craft costs at current prices, share crafts as links, and run headless simulations to estimate the cost of a strategy.
+
+🔗 **Live:** https://xtremebossnl.github.io/crafted-exile/
+
+## Features
+
+- **Game-accurate item display** — tooltip styled after the in-game one, with item properties (defences, weapon damage, requirements) recomputed from local mods and quality. Toggle tiers (or press <kbd>Alt</kbd>) to see prefix/suffix, tier, mod level and roll ranges.
+- **Paste from the game** — hover an item, <kbd>Ctrl</kbd>+<kbd>C</kbd> (or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> for exact tiers), then <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere in the app.
+- **All crafting resources in a sidebar**, greyed out when they can't be used (hover to see why):
+  - Transmutation / Augmentation / Regal / Alchemy / Exalted / Chaos / Annulment / Divine / Vaal / Fracturing / Hinekora's Lock
+  - Greater & Perfect tiers (minimum modifier level 35/44/50/70)
+  - 28 omens (Whittling, Erasure, Exaltation, Coronation, Annulment, Alchemy, Crystallisation, Necromancy, Light, Abyssal Echoes, Sovereign/Liege/Blackblooded, Putrefaction, Blessed, Sanctification, Corruption, Homogenising…)
+  - Essences (Lesser → Perfect, corrupted essences) and Alloys, per item class
+  - Abyssal bones (Gnawed / Preserved / Ancient) + Well of Souls reveal (choose 1 of 3)
+- **History with back/forward** — click any step to jump back. Repeated currency is collapsed (“Chaos Orb ×20”) and expandable to each individual roll.
+- **Cost tracking** — cost of the current path and total spent (including undone attempts) in Exalted/Chaos/Divine, with prices from poe.ninja refreshed every 3 hours. Click any price to override it.
+- **Price check** — opens an official trade search prefilled with the item's base and modifiers.
+- **Modifier pool** — exact chance of each modifier family and tier for the next added modifier, filterable, for Normal/Greater/Perfect currency.
+- **Save & share without an account** — saves live in localStorage; a share link encodes *seed + start item + action list* and replays the craft exactly.
+- **Strategy simulator** — define rules (“if magic and lacks T1 life → annul; if one mod → aug…”) and Monte-Carlo them in a Web Worker, or headless from the command line.
+
+## How the data works
+
+| What | Source |
+| --- | --- |
+| Mods, stats, tags, base items, translations | Game files via [RePoE (PoE2)](https://repoe-fork.github.io/poe2/) |
+| Spawn weights | [poe2db](https://poe2db.tw) ModifiersCalc pages (the PoE2 client only ships 0/1 weights; real weights are community-sourced) |
+| Prices | [poe.ninja](https://poe.ninja/poe2/economy) exchange API, fetched by GitHub Actions (no client-side calls to poe.ninja) |
+
+`scripts/build_data.py` joins RePoE and poe2db into `public/data/game.json` (~130 kB gzipped). Item classes where poe2db publishes no weights (some weapon classes, jewels, flasks, charms) borrow the median weight of the same mod from other classes and are marked “weights estimated” in the UI.
+
+Refresh after a patch:
+
+```bash
+bash scripts/fetch_data.sh   # downloads RePoE + poe2db into data-raw/
+python3 scripts/build_data.py
+```
+
+## Headless simulation
+
+The crafting engine (`src/engine`) has no DOM dependencies; the same code runs in the browser, in a Web Worker and in Node.
+
+```bash
+npm install
+npm run build:cli
+node dist-cli/cli.js sim examples/life-ring.json --runs 20000
+node dist-cli/cli.js pool "Iron Ring" --ilvl 82
+node dist-cli/cli.js replay "<share link>"
+```
+
+Programmatic use (e.g. for an optimiser that searches for the cheapest strategy):
+
+```ts
+import { GameData, CraftEngine, CraftSession, runStrategy } from './src/engine';
+const eng = new CraftEngine(new GameData(json));
+const s = CraftSession.fresh(eng, eng.gd.findBase('Iron Ring')!, 82, /*seed*/ 42);
+s.apply('transmute'); s.apply('aug'); s.apply('regal');
+s.apply('exalt', ['dextral_exaltation']);
+const res = runStrategy(eng, strategy, { runs: 10000, prices });
+```
+
+### Strategy format
+
+```json
+{
+  "base": "Iron Ring", "ilvl": 82,
+  "target": { "all": [{ "text": "maximum life", "minTier": 2 }, { "text": "fire resistance", "minTier": 2 }] },
+  "rules": [
+    { "if": { "rarity": "normal" }, "use": "transmute" },
+    { "if": { "rarity": "magic", "lacks": { "any": [{ "text": "maximum life", "minTier": 2 }] } }, "use": "annul" },
+    { "if": { "rarity": "magic", "mods": 1 }, "use": "aug" },
+    { "if": { "rarity": "magic" }, "use": "regal" },
+    { "if": { "rarity": "rare", "openSuffix": true }, "use": "exalt", "omens": ["dextral_exaltation"] }
+  ],
+  "maxActions": 2000
+}
+```
+
+- **Conditions:** `rarity`, `mods`, `prefixes`, `suffixes` (number or `[min,max]`), `openPrefix`, `openSuffix`, `has`, `lacks` (targets), `unrevealed`, `not`.
+- **Mod matchers:** `text` (substring of the mod text), `family`, `id` (mod id or id prefix), `side`, `minTier`, `minLevel`, `min` (first value).
+- **Targets:** `all`, `any` + `atLeast`, `none`.
+- **Currency ids:** `transmute aug regal alch exalt chaos annul divine vaal fracture hinekora`, `g…`/`p…` prefixes for Greater/Perfect (`gexalt`, `pchaos`, …), `ess:<Essence or Alloy name>`, bones (`preserved_rib`, `ancient_jawbone`, …) and `reveal` (`"pick": "best"` picks the option that best matches the target).
+
+## Development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # engine tests (rules, omens, share-code replay, parser, simulator)
+npm run build      # static site in dist/ + CLI in dist-cli/
+```
+
+Deployment: `.github/workflows/deploy.yml` fetches prices, tests, builds and publishes to GitHub Pages on every push and every 3 hours.
+
+## Known approximations
+
+- Vaal Orb outcomes are modelled as equal chances of: no change, corruption enchantment, value reroll, or an extra socket.
+- Desecrated (Abyssal lord) modifiers have no published weights; they use a fixed weight when the Well of Souls rolls its three options.
+- Omen of Sanctification scales values by a random 80–120%.
+- Unique items can be displayed but not crafted.
+
+Fan-made; not affiliated with or endorsed by Grinding Gear Games.

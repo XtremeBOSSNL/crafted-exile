@@ -1,0 +1,149 @@
+import { readFileSync } from 'fs';
+import { describe, expect, it } from 'vitest';
+import {
+  CraftEngine, CraftSession, GameData, counts, decodeShare, encodeShare, familiesOn, fromPayload, modLines, newItem,
+  parseItemText, runStrategy, toPayload,
+} from '../src/engine';
+
+const gd = new GameData(JSON.parse(readFileSync(new URL('../public/data/game.json', import.meta.url), 'utf8')));
+const eng = new CraftEngine(gd);
+const ring = gd.findBase('Iron Ring')!;
+
+function rare(seed: number) {
+  const s = CraftSession.fresh(eng, ring, 82, seed);
+  s.apply('transmute'); s.apply('aug'); s.apply('regal');
+  return s;
+}
+
+describe('crafting rules', () => {
+  it('never exceeds 3 prefixes / 3 suffixes and never duplicates a family', () => {
+    for (let seed = 1; seed < 300; seed++) {
+      const s = rare(seed);
+      while (!s.check('exalt')) s.apply('exalt');
+      for (let k = 0; k < 10; k++) s.apply('chaos');
+      const [p, x] = counts(gd, s.item);
+      expect(p).toBeLessThanOrEqual(3);
+      expect(x).toBeLessThanOrEqual(3);
+      const fams = s.item.mods.flatMap((r) => gd.mods[r.m].f);
+      expect(new Set(fams).size).toBe(fams.length);
+      expect(familiesOn(gd, s.item).size).toBe(fams.length);
+    }
+  });
+
+  it('greater/perfect orbs respect minimum modifier level', () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const s = rare(seed);
+      const before = new Set(s.item.mods.map((r) => r.m));
+      if (s.check('pexalt')) continue;
+      s.apply('pexalt');
+      const added = s.item.mods.filter((r) => !before.has(r.m));
+      for (const r of added) expect(gd.mods[r.m].l).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it('omens restrict sides and are consumed', () => {
+    const s = rare(7);
+    while (!s.check('exalt', ['dextral_exaltation'])) {
+      const st = s.apply('exalt', ['dextral_exaltation']);
+      expect(st.added.every((r) => gd.mods[r.m].g === 'suffix')).toBe(true);
+      expect(st.used).toContain('Omen of Dextral Exaltation');
+    }
+    expect(counts(gd, s.item)[1]).toBe(3);
+  });
+
+  it('greys out currencies that cannot be used', () => {
+    const s = CraftSession.fresh(eng, ring, 82, 1);
+    expect(s.check('exalt')).toBeTruthy();
+    expect(s.check('chaos')).toBeTruthy();
+    expect(s.check('transmute')).toBeNull();
+    s.apply('vaal');
+    expect(s.check('transmute')).toMatch(/Corrupted/);
+  });
+
+  it('desecration + reveal produces a desecrated mod', () => {
+    const s = rare(3);
+    s.apply('preserved_collarbone');
+    expect(s.item.mods.some((r) => r.un)).toBe(true);
+    const opts = s.revealChoices();
+    expect(opts.length).toBeGreaterThan(0);
+    s.apply('reveal', [], { p: 0 });
+    expect(s.item.mods.some((r) => r.un)).toBe(false);
+    expect(s.item.mods.some((r) => r.ds)).toBe(true);
+  });
+
+  it("Hinekora's Lock preview equals the real outcome", () => {
+    const s = rare(11);
+    s.apply('hinekora');
+    const pv = s.preview('chaos');
+    s.apply('chaos');
+    expect(JSON.stringify(pv!.mods)).toBe(JSON.stringify(s.item.mods));
+  });
+});
+
+describe('share codes', () => {
+  it('replay the exact same item', async () => {
+    const s = rare(99);
+    for (let i = 0; i < 50; i++) s.apply('chaos');
+    s.undo(); s.undo();
+    s.apply('exalt');
+    const code = await encodeShare(toPayload(s));
+    const s2 = fromPayload(eng, await decodeShare(code));
+    expect(JSON.stringify(s2.item.mods)).toBe(JSON.stringify(s.item.mods));
+    expect(s2.steps.length).toBe(s.steps.length);
+  });
+});
+
+describe('parser', () => {
+  it('parses a plain Ctrl+C rare', () => {
+    const { item, warnings } = parseItemText(gd, `Item Class: Rings
+Rarity: Rare
+Gale Coil
+Iron Ring
+--------
+Requires: Level 56
+--------
+Item Level: 81
+--------
+Adds 1 to 4 Physical Damage to Attacks (implicit)
+--------
++75 to maximum Life
++12% to Fire Resistance
++33% to Cold Resistance
++21 to Dexterity
+`);
+    expect(warnings).toEqual([]);
+    expect(item.ilvl).toBe(81);
+    expect(item.mods.map((r) => modLines(gd, r)[0])).toEqual(['+75 to maximum Life', '+12% to Fire Resistance', '+33% to Cold Resistance', '+21 to Dexterity']);
+  });
+  it('round-trips a crafted item through its own text', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const s = rare(seed);
+      while (!s.check('exalt')) s.apply('exalt');
+      const it = s.item;
+      const text = ['Item Class: Rings', 'Rarity: Rare', it.name, 'Iron Ring', '--------', `Item Level: ${it.ilvl}`, '--------',
+        ...it.mods.flatMap((r) => modLines(gd, r))].join('\n');
+      const p = parseItemText(gd, text);
+      expect(p.item.mods.map((r) => gd.mods[r.m].t).sort()).toEqual(it.mods.map((r) => gd.mods[r.m].t).sort());
+    }
+  });
+});
+
+describe('simulator', () => {
+  it('runs a strategy deterministically', () => {
+    const strat = {
+      base: 'Iron Ring', ilvl: 82,
+      target: { all: [{ text: 'maximum life', minTier: 3 }] },
+      rules: [
+        { if: { rarity: 'normal' }, use: 'transmute' },
+        { if: { rarity: 'magic', lacks: { all: [{ text: 'maximum life', minTier: 3 }] } }, use: 'annul' },
+        { if: { rarity: 'magic' }, use: 'aug' },
+      ],
+    };
+    const a = runStrategy(eng, strat, { runs: 200, seed: 5 });
+    const b = runStrategy(eng, strat, { runs: 200, seed: 5 });
+    expect(a.avgCostEx).toBe(b.avgCostEx);
+    expect(a.successRate).toBeGreaterThan(0.9);
+  });
+});
+
+void newItem;

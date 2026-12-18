@@ -1,0 +1,11 @@
+{
+  "base": "Gold Amulet",
+  "ilvl": 82,
+  "target": { "any": [{ "id": "AbyssMod" }], "atLeast": 1 },
+  "rules": [
+    { "if": { "rarity": "normal" }, "use": "alch" },
+    { "if": { "rarity": "rare", "unrevealed": true }, "use": "reveal", "pick": "best" },
+    { "if": { "rarity": "rare", "mods": [0, 5] }, "use": "preserved_collarbone", "omens": ["liege"] },
+    { "if": { "rarity": "rare" }, "use": "annul", "omens": ["light"] }
+  ]
+}
