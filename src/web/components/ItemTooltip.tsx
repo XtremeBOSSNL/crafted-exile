@@ -8,20 +8,20 @@ const CLASS_NAMES: Record<string, string> = {
   Jewel: 'Jewels', TrapTool: 'Traps',
 };
 
-function ModRow({ gd, it, r, adv, kind, highlight }: { gd: GameData; it: Item; r: ModRoll; adv: boolean; kind: 'imp' | 'exp' | 'ench'; highlight?: 'add' | 'none' }) {
+function ModRow({ gd, it, r, adv, kind, highlight, pick }: { gd: GameData; it: Item; r: ModRoll; adv: boolean; kind: 'imp' | 'exp' | 'ench'; highlight?: 'add' | 'none'; pick?: { ok: boolean; why?: string; onPick: () => void } }) {
   const mult = kind === 'exp' ? catalystMult(gd, it, r) : 1;
   const lines = modLines(gd, r, mult);
   const mod = r.m >= 0 ? gd.mods[r.m] : undefined;
   const tier = mod && kind === 'exp' ? gd.tier(gd.bases[it.base].p, r.m) : undefined;
-  const cls = ['mod', kind, r.fr ? 'fractured' : '', r.ds ? 'desecrated' : '', r.un ? 'unrevealed' : '', highlight === 'add' ? 'added' : '', mult > 1 ? 'catalysed' : ''].join(' ');
+  const cls = ['mod', kind, r.fr ? 'fractured' : '', r.ds ? 'desecrated' : '', r.un ? 'unrevealed' : '', highlight === 'add' ? 'added' : '', mult > 1 ? 'catalysed' : '', r.fm ? 'forgemark fm' + r.fm : '', pick ? (pick.ok ? 'pickable' : 'unpickable') : ''].join(' ');
   const side = sideOf(gd, r);
   const q = rollQuality(gd, r);
   return (
-    <div class={cls}>
+    <div class={cls} onClick={pick?.ok ? pick.onPick : undefined} title={pick ? (pick.ok ? 'Click to mark this modifier' : pick.why) : undefined}>
       {adv && kind === 'exp' && (
         <div class="mod-head">
           {r.un ? 'Unrevealed' : <>
-            {r.fr ? 'Fractured ' : r.ds ? 'Desecrated ' : ''}{side === 0 ? 'Prefix' : side === 1 ? 'Suffix' : 'Modifier'} "{mod?.n}"
+            {r.fm ? (r.fm === 5 ? 'Upgrading Forgemark · ' : '') : ''}{r.fr ? 'Fractured ' : r.ds ? 'Desecrated ' : ''}{side === 0 ? 'Prefix' : side === 1 ? 'Suffix' : 'Modifier'} "{mod?.n}"
             {tier && <span class={'tier t' + Math.min(tier.tier, 5)}> T{tier.tier}</span>}
             <span class="lvl"> lvl {mod?.l}</span>
             {mod?.tg.length ? <span class="tags"> — {mod.tg.slice(0, 3).join(', ')}</span> : null}
@@ -44,7 +44,7 @@ function ModRow({ gd, it, r, adv, kind, highlight }: { gd: GameData; it: Item; r
   );
 }
 
-export function ItemTooltip({ gd, it, adv, compare }: { gd: GameData; it: Item; adv: boolean; compare?: Item | null }) {
+export function ItemTooltip({ gd, it, adv, compare, pickMod }: { gd: GameData; it: Item; adv: boolean; compare?: Item | null; pickMod?: { check: (idx: number) => string | null; onPick: (idx: number) => void } }) {
   const b = gd.bases[it.base];
   const names = displayName(gd, it);
   const { props, reqs } = computeProps(gd, it);
@@ -93,7 +93,8 @@ export function ItemTooltip({ gd, it, adv, compare }: { gd: GameData; it: Item; 
           <div class="sep" />
           {it.mods.map((r, i) => (
             <ModRow key={i} gd={gd} it={it} r={r} adv={adv} kind="exp"
-              highlight={prevIds && !prevIds.has(r.m + ':' + (r.side ?? '')) ? 'add' : undefined} />
+              highlight={prevIds && !prevIds.has(r.m + ':' + (r.side ?? '')) ? 'add' : undefined}
+              pick={pickMod ? (() => { const why = pickMod.check(i); return { ok: !why, why: why ?? undefined, onPick: () => pickMod.onPick(i) }; })() : undefined} />
           ))}
         </>}
         {it.rarity === 'normal' && it.mods.length === 0 && adv && <><div class="sep" /><div class="prop dim small">No modifiers</div></>}

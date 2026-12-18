@@ -23,6 +23,7 @@ export interface RawPage {
   ess: Record<string, number>; // essence/alloy name -> modIndex
   cor: [number, number][]; // corruption enchantments
   sock?: Record<string, string>; // rune / soul core name -> effect text on this item class
+  blood?: [number, number][]; // Bloodforged modifiers (Bloodmark reforge results)
   est?: number; // 1 = weights estimated (poe2db had none for this class)
 }
 

@@ -3,7 +3,7 @@
 
 import type { GameData, RawMod } from './data';
 import {
-  Item, ModRoll, cloneItem, counts, familiesOn, maxAffixes, maxSockets, openSides, rareName, rollValues, sideOf, tagsOn,
+  FORGEMARK_NAMES, Item, ModRoll, cloneItem, counts, familiesOn, isPlaceholder, maxAffixes, maxSockets, openSides, rareName, rollValues, sideOf, tagsOn,
 } from './item';
 import type { Rng } from './rng';
 
@@ -19,7 +19,8 @@ export interface ApplyCtx {
 export interface CurrencyDef {
   id: string;
   name: string; // in-game name (also used for icons + prices)
-  group: 'basic' | 'greater' | 'perfect' | 'essence' | 'alloy' | 'desecration' | 'corruption' | 'special' | 'quality' | 'catalyst' | 'augment';
+  group: 'basic' | 'greater' | 'perfect' | 'essence' | 'alloy' | 'desecration' | 'corruption' | 'special' | 'quality' | 'catalyst' | 'augment' | 'forgemark';
+  interactiveMod?: (gd: GameData, it: Item, idx: number) => string | null; // 'choose a modifier' currencies
   desc: string;
   omens?: string[]; // omens that modify this currency
   check(gd: GameData, it: Item, ctx: ApplyCtx): string | null; // null = usable; else reason
@@ -229,7 +230,7 @@ function chaos(id: string, name: string, minLevel: number, group: CurrencyDef['g
       const side = omenSide(ctx, 'sinistral_erasure', 'dextral_erasure');
       let cand = removable(gd, it, side);
       if (ctx.omens.has('whittling')) {
-        const lvl = (i: number) => (it.mods[i].un ? 0 : gd.mods[it.mods[i].m].l);
+        const lvl = (i: number) => (isPlaceholder(it.mods[i]) ? 0 : gd.mods[it.mods[i].m].l);
         const lo = Math.min(...cand.map(lvl));
         cand = cand.filter((i) => lvl(i) === lo);
       }
@@ -549,11 +550,11 @@ const fracture: CurrencyDef = {
     const m = modifiable(it); if (m) return m;
     if (it.rarity !== 'rare') return 'Requires a Rare item';
     if (it.mods.some((r) => r.fr)) return 'Item already has a Fractured modifier';
-    if (it.mods.filter((r) => !r.un).length < 4) return 'Requires at least 4 modifiers';
+    if (it.mods.filter((r) => !isPlaceholder(r)).length < 4) return 'Requires at least 4 modifiers';
     return null;
   },
   apply(gd, it, ctx, rng) {
-    const cand = it.mods.map((r, i) => i).filter((i) => !it.mods[i].un);
+    const cand = it.mods.map((r, i) => i).filter((i) => !isPlaceholder(it.mods[i]));
     it.mods[rng.pick(cand)].fr = 1;
   },
 };
@@ -644,6 +645,98 @@ function augmentItem(name: string): CurrencyDef {
   };
 }
 
+// ---------------------------------------------------------------- forgemarks & bloodmarks (Conquerors of Wraeclast)
+type Fits = (gd: GameData, it: Item) => boolean;
+const isCls = (...cls: string[]): Fits => (gd, it) => cls.includes(gd.bases[it.base].c);
+const isCat = (...cat: string[]): Fits => (gd, it) => cat.includes(gd.bases[it.base].cat);
+const anyOf = (...f: Fits[]): Fits => (gd, it) => f.some((x) => x(gd, it));
+const MIN_LVL = [0, 0, 35, 50];
+
+function forgemark(id: string, name: string, kind: 1 | 2 | 3 | 4 | 5, fits: Fits, what: string): CurrencyDef {
+  const verb = kind === 4 ? 'a Bloodmark in place of a suffix modifier' : kind === 5 ? 'an Upgrading Forgemark to a modifier' : `a${kind === 1 ? '' : kind === 2 ? ' Greater' : ' Perfect'} Forgemark in place of a modifier`;
+  const targetOk = (gd: GameData, it: Item, idx: number): string | null => {
+    const r = it.mods[idx];
+    if (!r) return 'Choose a modifier';
+    if (isPlaceholder(r) || r.fm) return 'That modifier is already marked';
+    if (kind === 4 && sideOf(gd, r) !== 1) return 'Bloodmarks replace a suffix';
+    if (kind === 5) {
+      const t = gd.tier(gd.bases[it.base].p, r.m);
+      if (!t || t.tier <= 1) return 'Already the highest tier';
+    }
+    return null;
+  };
+  return {
+    id, name, group: 'forgemark',
+    desc: `Applies ${verb} of your choice on ${what}${kind < 5 ? '. Reveal at the Reforging Bench' : ' (item level 35 or lower)'}`,
+    interactiveMod: targetOk,
+    check(gd, it) {
+      const m = modifiable(it); if (m) return m;
+      if (!fits(gd, it)) return `Only for ${what}`;
+      if (it.rarity !== 'magic' && it.rarity !== 'rare') return 'Requires a Magic or Rare item';
+      if (it.mods.some((r) => r.fr)) return 'Cannot Forgemark an item with a Fractured modifier';
+      if (kind === 4 && it.mods.some((r) => r.fm === 4)) return 'An item may only have a single Bloodmark';
+      if (kind === 5 && it.ilvl > 35) return 'Only for items of level 35 or lower';
+      if (!it.mods.some((_, i) => !targetOk(gd, it, i))) return kind === 4 ? 'No suffix to mark' : 'No modifier to mark';
+      return null;
+    },
+    apply(gd, it, ctx) {
+      const idx = ctx.pick ?? it.mods.findIndex((_, i) => !targetOk(gd, it, i));
+      const why = targetOk(gd, it, idx);
+      if (why) throw new Error(why);
+      const r = it.mods[idx];
+      it.mods[idx] = kind === 5 ? { ...r, fm: 5 } : { m: -1, v: [], fm: kind, side: sideOf(gd, r) as 0 | 1 };
+      ctx.log.push(`${FORGEMARK_NAMES[kind]} applied`);
+    },
+  };
+}
+
+const reforge: CurrencyDef = {
+  id: 'reforge', name: 'Reforging Bench', group: 'forgemark',
+  desc: 'Reveal every Forgemark: each becomes a new Fractured modifier (Bloodmarks become Bloodforged modifiers, Upgrading Forgemarks raise the tier)',
+  check(gd, it) {
+    if (it.mirrored || it.sanctified) return 'Item cannot be modified';
+    if (!it.mods.some((r) => r.fm)) return 'No Forgemarks on this item';
+    return null;
+  },
+  apply(gd, it, ctx, rng) {
+    const page = gd.page(it.base);
+    const pageKey = gd.bases[it.base].p;
+    for (let i = 0; i < it.mods.length; i++) {
+      const r = it.mods[i];
+      if (!r.fm) continue;
+      if (r.fm === 5) {
+        const m = gd.mods[r.m];
+        const ladder = [...page.pool.map(([k]) => k)].filter((k) => {
+          const x = gd.mods[k];
+          return x.g === m.g && x.t === m.t && x.f.join() === m.f.join() && x.l > m.l && x.l <= it.ilvl;
+        }).sort((a, b) => gd.mods[a].l - gd.mods[b].l);
+        it.mods[i] = ladder.length ? rollValues(gd, ladder[0], rng) : { m: r.m, v: r.v };
+        void pageKey;
+        continue;
+      }
+      // the placeholder is taken out first so its own slot is free for the new modifier
+      const side = r.side ?? 0;
+      it.mods.splice(i, 1);
+      let pick: [number, number] | undefined;
+      if (r.fm === 4) {
+        const fams = familiesOn(gd, it);
+        pick = rng.weighted((page.blood ?? []).filter(([k]) => !gd.mods[k].f.some((f) => fams.has(f))), (e) => e[1]);
+      } else {
+        pick = rng.weighted(eligibleMods(gd, it, { sides: [side as 0 | 1], minLevel: MIN_LVL[r.fm] }), (e) => e[1]);
+      }
+      if (pick) {
+        const nr = rollValues(gd, pick[0], rng);
+        nr.fr = 1;
+        it.mods.splice(i, 0, nr);
+      } else {
+        i--;
+        ctx.log.push('A Forgemark had no eligible modifier');
+      }
+    }
+    sortMods(gd, it);
+  },
+};
+
 // ---------------------------------------------------------------- registry
 export const OMENS: OmenDef[] = [
   { id: 'whittling', name: 'Omen of Whittling', for: 'Chaos', desc: 'Next Chaos Orb removes the lowest level modifier' },
@@ -717,6 +810,24 @@ export function buildCurrencies(gd: GameData): CurrencyDef[] {
     qualityCurrency('etcher', "Arcanist's Etcher", 'Improves the quality of a wand, staff or sceptre', (gd, it) => CASTER_WEAPONS.has(gd.bases[it.base].c), 'wands, staves and sceptres'),
     qualityCurrency('bauble', "Glassblower's Bauble", 'Improves the quality of a flask', (gd, it) => ['flask', 'charm'].includes(gd.bases[it.base].cat), 'flasks and charms'),
     artificer,
+    forgemark('crimson_iron', 'Crimson Iron', 1, isCat('weapon', 'quiver'), 'a Weapon or Quiver'),
+    forgemark('sanguine_iron', 'Sanguine Iron', 2, isCat('weapon', 'quiver'), 'a Weapon or Quiver'),
+    forgemark('sovereign_iron', 'Sovereign Iron', 3, isCat('weapon', 'quiver'), 'a Weapon or Quiver'),
+    forgemark('scarlet_hide', 'Scarlet Hide', 1, anyOf(isCat('armour'), isCls('Belt')), 'an Armour or Belt'),
+    forgemark('incurable_hide', 'Incurable Hide', 2, anyOf(isCat('armour'), isCls('Belt')), 'an Armour or Belt'),
+    forgemark('undying_hide', 'Undying Hide', 3, anyOf(isCat('armour'), isCls('Belt')), 'an Armour or Belt'),
+    forgemark('vermilion_gold', 'Vermilion Gold', 1, isCls('Ring', 'Amulet'), 'an Amulet or Ring'),
+    forgemark('auric_gold', 'Auric Gold', 2, isCls('Ring', 'Amulet'), 'an Amulet or Ring'),
+    forgemark('eternal_gold', 'Eternal Gold', 3, isCls('Ring', 'Amulet'), 'an Amulet or Ring'),
+    forgemark('raw_bloodstone', 'Raw Bloodstone', 1, isCls('Jewel'), 'a Jewel'),
+    forgemark('bloodvial_komaki', 'Bloodvial of Komaki', 4, isCat('weapon'), 'a Weapon'),
+    forgemark('bloodvial_eldra', 'Bloodvial of Eldra', 4, isCat('armour'), 'an Armour item'),
+    forgemark('bloodvial_rithva', 'Bloodvial of Rithva', 4, isCls('Ring', 'Amulet'), 'an Amulet or Ring'),
+    forgemark('bloodvial_sevira', 'Bloodvial of Sevira', 4, isCls('Amulet', 'Belt'), 'an Amulet or Belt'),
+    forgemark('sanguar_resin', 'Sanguar Resin', 5, isCat('weapon', 'quiver'), 'a Weapon or Quiver'),
+    forgemark('sanguar_thread', 'Sanguar Thread', 5, anyOf(isCat('armour'), isCls('Belt')), 'an Armour or Belt'),
+    forgemark('sanguar_oil', 'Sanguar Oil', 5, isCls('Ring', 'Amulet'), 'an Amulet or Ring'),
+    reforge,
   ];
   for (const [p, t, l] of CATALYSTS) list.push(catalyst(p, t, l, false));
   for (const [p, t, l] of CATALYSTS) list.push(catalyst(p, t, l, true));

@@ -15,6 +15,7 @@
   - Essences (Lesser → Perfect, corrupted essences) and Alloys, per item class
   - Abyssal bones (Gnawed / Preserved / Ancient) + Well of Souls reveal (choose 1 of 3)
   - Quality: Armourer's Scrap, Blacksmith's Whetstone, Arcanist's Etcher, Glassblower's Bauble, and all 26 catalysts (jewellery and Refined/jewel), with catalysed modifier values shown boosted
+  - Conquerors of Wraeclast: all Forgemarks (Iron / Hide / Gold / Bloodstone, normal-Greater-Perfect), Upgrading Forgemarks (Sanguar Resin / Thread / Oil), the four Bloodvials, and the Reforging Bench — click the currency, click the modifier to mark, then reforge into Fractured / Bloodforged modifiers
   - Sockets: Artificer's Orb (max 2 on body armours and two-handers, 1 otherwise) and every rune / soul core / legacy rune with its per-class effect, searchable
 - **History with back/forward** — click any step to jump back. Repeated currency is collapsed (“Chaos Orb ×20”) and expandable to each individual roll.
 - **Cost tracking** — cost of the current path and total spent (including undone attempts) in Exalted/Chaos/Divine, with prices from poe.ninja refreshed every 3 hours. Click any price to override it.
@@ -102,6 +103,7 @@ Deployment: `.github/workflows/deploy.yml` fetches prices, tests, builds and pub
 - Desecrated (Abyssal lord) modifiers have no published weights; they use a fixed weight when the Well of Souls rolls its three options.
 - Omen of Sanctification scales values by a random 80–120%.
 - Unique items can be displayed but not crafted.
+- Forgemarks can be applied to Magic and Rare items; the Reforging Bench is modelled as free. Bloodforged modifiers use equal weights (none are published).
 - Quality currencies and catalysts add 5% / 2% / 1% on normal / magic / rare items (max 20%); switching catalyst type resets quality.
 - Rune effects that touch item properties (defences, added damage, attack speed, crit...) are folded into the tooltip numbers; other rune effects are shown as text.
 

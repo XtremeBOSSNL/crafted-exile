@@ -16,6 +16,7 @@ export const showTiers = signal<boolean>(load('ce.showTiers', true));
 export const hoverPreview = signal<Item | null>(null);
 export const toast = signal<{ msg: string; kind: 'info' | 'error' } | null>(null);
 export const revealOpen = signal(false);
+export const markMode = signal<string | null>(null); // forgemark currency waiting for a modifier choice
 export const title = signal('');
 export const leagueName = signal<string>('');
 

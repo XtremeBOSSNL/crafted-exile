@@ -195,3 +195,30 @@ describe('runes affect properties', () => {
     expect(+after).toBeGreaterThan(+before);
   });
 });
+
+describe('forgemarks', () => {
+  it('marks a chosen modifier and reforges it into a fractured modifier', () => {
+    const s = rare(21);
+    while (!s.check('exalt')) s.apply('exalt');
+    const target = s.item.mods[2];
+    s.apply('vermilion_gold', [], { p: 2 });
+    expect(s.item.mods.some((r) => r.fm === 1)).toBe(true);
+    expect(s.item.mods).not.toContain(target);
+    s.apply('reforge');
+    expect(s.item.mods.filter((r) => r.fr).length).toBe(1);
+    expect(s.item.mods.length).toBe(6);
+    expect(s.check('vermilion_gold')).toMatch(/Fractured/);
+  });
+  it('bloodmarks only replace suffixes and become Bloodforged modifiers', () => {
+    const s = rare(22);
+    while (!s.check('exalt')) s.apply('exalt');
+    const pre = s.item.mods.findIndex((r) => gd.mods[r.m].g === 'prefix');
+    expect(() => s.apply('bloodvial_rithva', [], { p: pre })).toThrow();
+    const suf = s.item.mods.findIndex((r) => gd.mods[r.m].g === 'suffix');
+    s.apply('bloodvial_rithva', [], { p: suf });
+    expect(s.check('bloodvial_rithva')).toMatch(/single Bloodmark/);
+    s.apply('reforge');
+    const blood = s.item.mods.find((r) => r.fr)!;
+    expect(gd.mods[blood.m].d).toBe('conquerors');
+  });
+});

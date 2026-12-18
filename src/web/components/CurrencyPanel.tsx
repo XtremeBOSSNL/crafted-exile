@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { CurrencyDef } from '../../engine';
 import { OMENS, essenceKind, fmt, convert, maxSockets, priceOf } from '../../engine';
 import {
-  applyCurrency, effectivePrices, eng, gd, hoverPreview, item, omens, revealOpen, session, tick, unit,
+  applyCurrency, effectivePrices, eng, gd, hoverPreview, item, markMode, omens, revealOpen, session, tick, unit,
 } from '../state';
 
 function Icon({ name, size = 40 }: { name: string; size?: number }) {
@@ -40,6 +40,7 @@ function Slot({ c }: { c: CurrencyDef }) {
   const onClick = (e: MouseEvent) => {
     if (why) return;
     if (c.interactive === 'reveal') { revealOpen.value = true; return; }
+    if (c.interactiveMod) { markMode.value = markMode.value === c.id ? null : c.id; return; }
     const n = e.shiftKey ? 10 : 1;
     for (let i = 0; i < n; i++) {
       if (s.check(c.id, [...omens.value])) break;
@@ -47,7 +48,7 @@ function Slot({ c }: { c: CurrencyDef }) {
     }
   };
   return (
-    <div class={'slot' + (why ? ' disabled' : '') + (c.group === 'perfect' ? ' perfect' : c.group === 'greater' ? ' greater' : '')}
+    <div class={'slot' + (why ? ' disabled' : '') + (markMode.value === c.id ? ' marking' : '') + (c.group === 'perfect' ? ' perfect' : c.group === 'greater' ? ' greater' : '')}
       onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={onClick} role="button" aria-label={c.name} aria-disabled={!!why}>
       <Icon name={c.name} />
       {spent ? <span class="badge">{spent}</span> : null}
@@ -109,6 +110,8 @@ export function CurrencyPanel() {
   const q = augQ.toLowerCase();
   const augs = sockNames.filter((n) => !q || n.toLowerCase().includes(q) || (page.sock![n] ?? '').toLowerCase().includes(q));
   const canSocket = maxSockets(g, it) > 0;
+  const fakeCtx = { omens: new Set<string>(), used: [], log: [] };
+  const forgemarks = by('forgemark').filter((c) => c.id === 'reforge' || !c.check(g, { ...it, rarity: 'rare', corrupted: false, sanctified: false, mirrored: false, ilvl: 1, mods: [] }, fakeCtx)?.startsWith('Only for'));
   return (
     <div class="currency-panel">
       <section>
@@ -132,6 +135,10 @@ export function CurrencyPanel() {
           {!q && augs.length > 36 && <button class="linkish" onClick={() => setAugAll(!augAll)}>{augAll ? 'Show fewer' : `Show all ${augs.length}`}</button>}
         </section>
       )}
+      <section>
+        <h3>Forgemarks &amp; Bloodmarks <span class="sub">mark a modifier, then reforge</span></h3>
+        <div class="grid">{forgemarks.map((c) => <Slot key={c.id} c={c} />)}</div>
+      </section>
       <section>
         <h3>Omens <span class="sub">{omens.value.size ? `${omens.value.size} active` : 'click to activate'}</span></h3>
         {omenGroups.map((grp) => (

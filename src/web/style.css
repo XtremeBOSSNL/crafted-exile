@@ -286,3 +286,12 @@ html, body { overflow-x: hidden; }
 button.linkish { background: none; border: 0; color: var(--gold2); padding: 4px 0; font-size: 12px; }
 .hother { color: #c9b98a; }
 .prop .was { color: #7f9f7f; font-family: var(--ui-font); font-size: 12px; }
+.mod.forgemark { color: #e0524a; }
+.mod.fm4 { color: #ff3b5c; }
+.mod.fm5 .mod-line { color: #e89a6a; }
+.mod.pickable { cursor: pointer; outline: 1px dashed rgba(224, 82, 74, .55); outline-offset: 1px; }
+.mod.pickable:hover { background: rgba(224, 82, 74, .15); }
+.mod.unpickable { opacity: .45; }
+.mark-banner { font-size: 13px; color: #ffb3a8; background: #2a1312; border: 1px solid #6b2a26; padding: 6px 10px; border-radius: 3px; }
+.mark-banner button { padding: 2px 8px; margin-left: 6px; }
+.slot.marking { border-color: #e0524a; box-shadow: 0 0 10px rgba(224,82,74,.5); }

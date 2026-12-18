@@ -7,7 +7,7 @@ import { ModPool } from './components/ModPool';
 import { PastePanel, SavesPanel, TopBar } from './components/TopBar';
 import { RevealModal } from './components/RevealModal';
 import { SimPanel } from './components/SimPanel';
-import { gd, hoverPreview, item, pasteText, redo, revealOpen, session, showTiers, tick, toast, undo } from './state';
+import { applyCurrency, eng, gd, hoverPreview, item, markMode, pasteText, redo, revealOpen, session, showTiers, tick, toast, undo } from './state';
 
 function Help() {
   return (
@@ -45,7 +45,7 @@ export function App() {
       if (tgt && (tgt.tagName === 'TEXTAREA' || tgt.tagName === 'INPUT')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
-      else if (e.key === 'Escape') { setPanel(null); revealOpen.value = false; }
+      else if (e.key === 'Escape') { setPanel(null); revealOpen.value = false; markMode.value = null; }
       else if (e.key === 'Alt') { e.preventDefault(); showTiers.value = !showTiers.value; }
     };
     window.addEventListener('paste', onPaste);
@@ -64,7 +64,16 @@ export function App() {
           <div class="stage-inner">
             <div class="item-wrap">
               {g.baseIcon(it.base) && <img class="item-art" src={g.baseIcon(it.base)} alt="" onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')} />}
-              <ItemTooltip gd={g} it={it} adv={showTiers.value} />
+              {markMode.value && (
+                <div class="mark-banner">
+                  {eng.value!.byId.get(markMode.value)?.name}: click the modifier to mark · <button onClick={() => (markMode.value = null)}>Cancel</button>
+                </div>
+              )}
+              <ItemTooltip gd={g} it={it} adv={showTiers.value || !!markMode.value}
+                pickMod={markMode.value ? {
+                  check: (i) => eng.value!.byId.get(markMode.value!)!.interactiveMod!(g, it, i),
+                  onPick: (i) => { const c = markMode.value!; markMode.value = null; applyCurrency(c, { p: i }); },
+                } : undefined} />
             </div>
             {preview && (
               <div class="item-wrap preview">

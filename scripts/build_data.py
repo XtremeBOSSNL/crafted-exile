@@ -162,7 +162,7 @@ def add_mod(mid):
 cand = defaultdict(list)
 cand_text = defaultdict(list)
 for mid, m in mods.items():
-    if m['domain'] not in ('item', 'desecrated', 'misc', 'flask', 'crafted'): continue
+    if m['domain'] not in ('item', 'desecrated', 'misc', 'flask', 'crafted', 'conquerors'): continue
     if m['generation_type'] not in ('prefix', 'suffix', 'corrupted'): continue
     cand[(m['generation_type'], m.get('name') or '', m.get('required_level', 1))].append(mid)
     cand_text[(m['generation_type'], norm_text(m.get('text') or ''))].append(mid)
@@ -235,6 +235,13 @@ for fname in sorted(os.listdir(page_dir)):
         if not mid:
             unmatched.append((page, 'DES ' + strip(e.get('Name', '')), e.get('Level'))); continue
         rec['des'].append([add_mod(mid), max(1, int(e.get('DropChance') or 1))])
+    rec['blood'] = []
+    for e in mv.get('bloodmark', []):
+        gen = 'prefix' if str(e['ModGenerationTypeID']) == '1' else 'suffix'
+        mid = match(e, gen, tags, allowed_domains=('conquerors',))
+        if not mid:
+            unmatched.append((page, 'BLOOD ' + strip(e.get('Name', '')), e.get('Level'))); continue
+        rec['blood'].append([add_mod(mid), max(1, int(e.get('DropChance') or 1))])
     for e in mv.get('corrupted', []):
         mid = e.get('Name')
         if mid in mods:
@@ -308,7 +315,10 @@ src = open(os.path.join(ROOT, 'src', 'engine', 'crafting.ts')).read()
 used = set(ess_names) | set(re.findall(r"name: '([^']+)'", src)) | set(re.findall(r"'(Omen of [^']+)'", src)) \
     | set(re.findall(r"\('[a-z_]+', '([^']+)'", src)) | {"Hinekora's Lock"} \
     | {n for r in pages.values() for n in r['sock']} | {k for k in json.load(open(os.path.join(RAW, 'icons.json'))) if k.endswith(' Catalyst')} \
-    | {"Armourer's Scrap", "Blacksmith's Whetstone", "Arcanist's Etcher", "Glassblower's Bauble", "Artificer's Orb"}
+    | {"Armourer's Scrap", "Blacksmith's Whetstone", "Arcanist's Etcher", "Glassblower's Bauble", "Artificer's Orb"} \
+    | {'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron', 'Scarlet Hide', 'Incurable Hide', 'Undying Hide', 'Vermilion Gold',
+       'Auric Gold', 'Eternal Gold', 'Raw Bloodstone', 'Sanguar Resin', 'Sanguar Thread', 'Sanguar Oil',
+       'Bloodvial of Komaki', 'Bloodvial of Eldra', 'Bloodvial of Rithva', 'Bloodvial of Sevira'}
 icons = {k: 'icons/' + v.split('/')[-1] for k, v in icons.items() if k in used}
 icon_dir = os.path.join(ROOT, 'public', 'icons')
 os.makedirs(icon_dir, exist_ok=True)

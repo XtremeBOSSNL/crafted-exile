@@ -13,8 +13,9 @@ export interface SharePayload { v: 1; d: string; s: number; i: CItem; a: (string
 const FL = { fr: 1, ds: 2, un: 4, side: 8 };
 
 function encRoll(gd: GameData, r: ModRoll): CRoll {
-  const f = (r.fr ? FL.fr : 0) | (r.ds ? FL.ds : 0) | (r.un ? FL.un : 0) | (r.side ? FL.side : 0);
-  return f ? [r.un ? (r.ml ? 'ml' + r.ml : '') + (r.lord ? '|' + r.lord : '') : gd.mods[r.m].id, r.v, f] : [gd.mods[r.m].id, r.v];
+  const f = (r.fr ? FL.fr : 0) | (r.ds ? FL.ds : 0) | (r.un ? FL.un : 0) | (r.side ? FL.side : 0) | ((r.fm ?? 0) << 4);
+  const id = r.un ? (r.ml ? 'ml' + r.ml : '') + (r.lord ? '|' + r.lord : '') : r.m < 0 ? '' : gd.mods[r.m].id;
+  return f ? [id, r.v, f] : [id, r.v];
 }
 function decRoll(gd: GameData, c: CRoll): ModRoll {
   const f = c[2] ?? 0;
@@ -25,11 +26,14 @@ function decRoll(gd: GameData, c: CRoll): ModRoll {
     if (lord) r.lord = lord;
     return r;
   }
+  const fm = (f >> 4) & 7;
+  if (fm && fm < 5) return { m: -1, v: [], fm, side: f & FL.side ? 1 : 0 };
   const m = gd.modById.get(c[0]);
   if (m === undefined) throw new Error('Unknown modifier ' + c[0] + ' (game data changed?)');
   const r: ModRoll = { m, v: c[1] };
   if (f & FL.fr) r.fr = 1;
   if (f & FL.ds) r.ds = 1;
+  if (fm) r.fm = fm;
   return r;
 }
 

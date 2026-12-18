@@ -6,7 +6,7 @@ import { writeFileSync, mkdirSync } from 'fs';
 
 const UA = 'CraftedExile/0.1 (+https://github.com/XtremeBOSSNL/crafted-exile)';
 const BASE = 'https://poe.ninja/poe2/api/economy';
-const TYPES = ['Currency', 'Fragments', 'Abyss', 'Essences', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'SoulCores', 'Runes', 'Idols'];
+const TYPES = ['Currency', 'Fragments', 'Abyss', 'Essences', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'SoulCores', 'Runes', 'Idols', 'Forgemarks'];
 const out = 'public/data';
 mkdirSync(out, { recursive: true });
 

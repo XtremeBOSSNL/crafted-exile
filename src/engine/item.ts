@@ -12,7 +12,11 @@ export interface ModRoll {
   side?: 0 | 1; // only for unrevealed: 0 prefix, 1 suffix
   ml?: number; // unrevealed: minimum mod level of the reveal (Ancient bones)
   lord?: string; // unrevealed: guaranteed abyssal lord (sovereign/liege/blackblooded omen)
+  fm?: number; // forgemark: 1 Forgemark, 2 Greater, 3 Perfect, 4 Bloodmark (placeholders, m = -1), 5 Upgrading (keeps m)
 }
+
+export const FORGEMARK_NAMES = ['', 'Forgemark', 'Greater Forgemark', 'Perfect Forgemark', 'Bloodmark', 'Upgrading Forgemark'];
+export const isPlaceholder = (r: ModRoll) => !!r.un || (!!r.fm && r.fm < 5);
 
 export interface Item {
   base: number;
@@ -75,7 +79,7 @@ export function newItem(gd: GameData, base: number, ilvl: number, rng?: Rng): It
 }
 
 export function sideOf(gd: GameData, r: ModRoll): 0 | 1 | -1 {
-  if (r.un) return r.side ?? 0;
+  if (isPlaceholder(r)) return r.side ?? 0;
   const g = gd.mods[r.m]?.g;
   return g === 'prefix' ? 0 : g === 'suffix' ? 1 : -1;
 }
@@ -138,6 +142,7 @@ export function rollValues(gd: GameData, m: number, rng?: Rng, max = false): Mod
 /** Render a mod roll to display lines. */
 export function modLines(gd: GameData, r: ModRoll, mult = 1): string[] {
   if (r.un) return [r.side === 1 ? 'Unrevealed Desecrated Suffix' : 'Unrevealed Desecrated Prefix'];
+  if (r.fm && r.fm < 5) return [`${FORGEMARK_NAMES[r.fm]} (${r.side === 1 ? 'Suffix' : 'Prefix'})`];
   const mod = gd.mods[r.m];
   if (!mod) return ['<unknown modifier>'];
   const vals = mult === 1 ? r.v : r.v.map((v, k) => {

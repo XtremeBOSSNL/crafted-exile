@@ -146,6 +146,21 @@ export function runOnce(eng: CraftEngine, s: Strategy, seed: number, start?: Ite
       }
       extra.p = pick;
     }
+    const cdef = eng.byId.get(rule.use);
+    if (cdef?.interactiveMod) {
+      // "modifier of your choice": mark the worst modifier that does not help the target
+      const it = ses.item;
+      const conds = [...(s.target.all ?? []), ...(s.target.any ?? [])];
+      let best = -1, bestScore = Infinity;
+      it.mods.forEach((_, i) => {
+        if (cdef.interactiveMod!(eng.gd, it, i)) return;
+        const useful = conds.some((c) => modMatches(eng.gd, it, i, c));
+        const t = eng.gd.tier(eng.gd.bases[it.base].p, it.mods[i].m)?.tier ?? 9;
+        const sc = (useful ? 1000 : 0) - t;
+        if (sc < bestScore) { bestScore = sc; best = i; }
+      });
+      extra.p = typeof rule.pick === 'number' ? rule.pick : best;
+    }
     ses.apply(rule.use, rule.omens ?? [], extra);
   }
   return { session: ses, success: satisfies(eng.gd, ses.item, s.target) };

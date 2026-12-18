@@ -66,7 +66,7 @@ export class CraftEngine {
 }
 
 function diffMods(a: Item, b: Item) {
-  const key = (r: ModRoll) => `${r.m}|${r.un ? 'u' + r.side : ''}`;
+  const key = (r: ModRoll) => `${r.m}|${r.un ? 'u' + r.side : ''}|${r.fm ?? ''}|${r.fr ?? ''}`;
   const am = new Map<string, number>(), bm = new Map<string, number>();
   for (const r of a.mods) am.set(key(r), (am.get(key(r)) ?? 0) + 1);
   for (const r of b.mods) bm.set(key(r), (bm.get(key(r)) ?? 0) + 1);
