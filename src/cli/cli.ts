@@ -7,8 +7,9 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
   CraftEngine, GameData, PriceTable, DEFAULT_PRICES, runStrategy, decodeShare, fromPayload, modLines, displayName, newItem,
-  addChances, fmt, priceOf,
+  addChances, fmt, priceOf, optimiseSteps, targetFromItem, resolveText, parseItemText, analyseTarget, describeCond,
 } from '../engine';
+import type { ModCond } from '../engine';
 
 const args = process.argv.slice(2);
 const flag = (k: string, d?: string) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -39,6 +40,10 @@ async function main() {
       --runs N  --seed S  --prices prices.json  --json
   replay <share code|url>    Replay a shared craft and print every step
   pool "<base>" [--ilvl 82]  Show next-modifier chances for a fresh rare of that base
+  plan --base "<base>" [--ilvl 82] --mod "maximum life:2" --mod "fire resistance:1" [--thorough]
+  plan --item item.txt [--slack 1]
+                             Find the cheapest strategy to craft the target modifiers
+                             (mod = text found in the modifier, optional :minTier)
 `);
     return;
   }
@@ -78,6 +83,43 @@ async function main() {
       console.log(side ? '\nSuffixes' : 'Prefixes');
       for (const r of addChances(gd, it, { sides: [side] }).slice(0, 40)) console.log(`  ${(r.chance * 100).toFixed(2).padStart(6)}%  ${gd.mods[r.mod].t.replace(/\{\d+\}/g, '#')}  [${gd.mods[r.mod].id}]`);
     }
+  } else if (cmd === 'plan') {
+    const prices = loadPrices();
+    let base: number | undefined, ilvl = +(flag('ilvl') ?? 82), conds: ModCond[] = [];
+    if (flag('item')) {
+      const it = parseItemText(gd, readFileSync(flag('item')!, 'utf8')).item;
+      base = it.base; ilvl = +(flag('ilvl') ?? it.ilvl);
+      conds = targetFromItem(gd, it, +(flag('slack') ?? 0)).conds;
+    } else {
+      base = gd.findBase(flag('base') ?? '');
+      args.forEach((a, i) => {
+        if (a !== '--mod') return;
+        const [text, tier] = args[i + 1].split(':');
+        conds.push(resolveText(gd, base!, text.trim(), tier ? +tier : undefined));
+      });
+    }
+    if (base === undefined) { console.error('Unknown base (use --base "Iron Ring" or --item file.txt)'); process.exit(1); }
+    if (!conds.length) { console.error('No target modifiers (--mod "text:tier")'); process.exit(1); }
+    const info = analyseTarget(gd, base, ilvl, { conds });
+    console.log(`Target on ${gd.bases[base].n} (ilvl ${ilvl}):`);
+    info.infos.forEach((ci) => console.log(`  ${ci.side === 0 ? 'P' : ci.side === 1 ? 'S' : '?'} ${describeCond(gd, ci.cond)}  — ${(ci.chance * 100).toFixed(1)}% per roll${ci.magicEss.length ? ', essences: ' + ci.magicEss.join(', ') : ''}`));
+    if (info.problems.length) { console.error(info.problems.join('\n')); process.exit(1); }
+    const t0 = Date.now();
+    const g = optimiseSteps(eng, { base, ilvl, target: { conds }, prices, quick: !has('thorough') });
+    let n;
+    while (!(n = g.next()).done) process.stderr.write(`\r  searching… ${n.value.done}/${n.value.total}`);
+    process.stderr.write('\n');
+    const top = n.value.slice(0, +(flag('top') ?? 5));
+    const div = priceOf(prices, 'Divine Orb') ?? 230;
+    console.log(`Searched in ${((Date.now() - t0) / 1000).toFixed(1)} s (prices: ${prices.source} ${prices.league})\n`);
+    top.forEach((r, i) => {
+      console.log(`#${i + 1}  ${fmt(r.costPerSuccessEx)} ex (${fmt(r.costPerSuccessEx / div)} div) per item · median ${fmt(r.medianEx)} · p90 ${fmt(r.p90Ex)} · ${(r.successRate * 100).toFixed(0)}% finish`);
+      console.log(`    ${r.label}`);
+      if (i === 0) {
+        r.steps.forEach((s, k) => console.log(`      ${k + 1}. ${s}`));
+        console.log('      uses: ' + Object.entries(r.avgUsage).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v.toFixed(1)}× ${k}`).join(', '));
+      }
+    });
   } else {
     console.error('Unknown command ' + cmd); process.exit(1);
   }

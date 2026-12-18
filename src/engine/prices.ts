@@ -20,7 +20,7 @@ export const DEFAULT_PRICES: PriceTable = {
     'Regal Orb': 0.4, 'Orb of Alchemy': 0.3, 'Orb of Annulment': 15, 'Vaal Orb': 2.6, 'Fracturing Orb': 60,
     "Hinekora's Lock": 300, 'Greater Orb of Transmutation': 0.3, 'Greater Orb of Augmentation': 0.5,
     'Greater Regal Orb': 1, 'Greater Exalted Orb': 5, 'Greater Chaos Orb': 35, 'Perfect Orb of Transmutation': 2,
-    'Perfect Orb of Augmentation': 3, 'Perfect Regal Orb': 8, 'Perfect Exalted Orb': 60, 'Perfect Chaos Orb': 230,
+    'Perfect Orb of Augmentation': 3, 'Perfect Regal Orb': 8, 'Perfect Exalted Orb': 60, 'Perfect Chaos Orb': 230, 'Fresh base': 1,
   },
 };
 
@@ -35,6 +35,7 @@ export function slug(name: string) {
   return name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 export function priceOf(p: PriceTable, name: string): number | undefined {
+  if (name === 'Fresh base' && p.ex[name] === undefined) return 1; // a clean white base; override in the cost panel
   return p.ex[name] ?? p.ex[slug(name)] ?? (ALIASES[name] ? p.ex[ALIASES[name]] : undefined);
 }
 

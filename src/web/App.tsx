@@ -7,6 +7,7 @@ import { ModPool } from './components/ModPool';
 import { PastePanel, SavesPanel, TopBar } from './components/TopBar';
 import { RevealModal } from './components/RevealModal';
 import { SimPanel } from './components/SimPanel';
+import { PlannerPanel } from './components/PlannerPanel';
 import { applyCurrency, eng, gd, hoverPreview, item, markMode, pasteText, redo, revealOpen, session, showTiers, tick, toast, undo } from './state';
 
 function Help() {
@@ -55,7 +56,7 @@ export function App() {
   const g = gd.value!;
   const it = item.value!;
   const preview = hoverPreview.value;
-  const titles: Record<string, string> = { paste: 'Paste an item', saves: 'Saved crafts', sim: 'Strategy simulator', help: 'How it works' };
+  const titles: Record<string, string> = { paste: 'Paste an item', saves: 'Saved crafts', sim: 'Strategy simulator', help: 'How it works', plan: 'Craft planner — cheapest way to make this item' };
   return (
     <div class="app">
       <TopBar onPanel={setPanel} />
@@ -110,6 +111,7 @@ export function App() {
             {panel === 'paste' && <PastePanel close={() => setPanel(null)} />}
             {panel === 'saves' && <SavesPanel close={() => setPanel(null)} />}
             {panel === 'sim' && <SimPanel />}
+            {panel === 'plan' && <PlannerPanel close={() => setPanel(null)} />}
             {panel === 'help' && <Help />}
           </div>
         </div>

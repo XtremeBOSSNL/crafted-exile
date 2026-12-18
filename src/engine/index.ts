@@ -10,3 +10,4 @@ export * from './rng';
 export * from './probability';
 export * from './props';
 export * from './runes';
+export * from './optimizer';

@@ -39,17 +39,32 @@ function StepLine({ s, i, current }: { s: Step; i: number; current: boolean }) {
   );
 }
 
-interface Group { key: string; label: string; from: number; to: number; omens: string[] }
+interface Group { key: string; label: string; from: number; to: number; omens: string[]; cycle: number }
 
 function groupSteps(steps: Step[]): Group[] {
+  // collapse runs of the same action, and repeating cycles (e.g. Transmute → Fresh base → Transmute → …)
   const out: Group[] = [];
   const e = eng.value!;
-  steps.forEach((s, i) => {
-    const key = s.a.c + '|' + (s.a.o ?? []).join(',');
-    const last = out[out.length - 1];
-    if (last && last.key === key && s.a.c !== 'reveal') last.to = i;
-    else out.push({ key, label: e.byId.get(s.a.c)?.name ?? s.a.c, from: i, to: i, omens: s.a.o ?? [] });
-  });
+  const key = (s: Step) => s.a.c + '|' + (s.a.o ?? []).join(',');
+  let i = 0;
+  while (i < steps.length) {
+    let bestK = 1, bestReps = 1;
+    for (const k of [1, 2, 3]) {
+      if (steps[i].a.c === 'reveal' || i + k > steps.length) continue;
+      let reps = 1;
+      while (i + (reps + 1) * k <= steps.length) {
+        let same = true;
+        for (let j = 0; j < k; j++) if (key(steps[i + reps * k + j]) !== key(steps[i + j])) { same = false; break; }
+        if (!same) break;
+        reps++;
+      }
+      if (reps >= 2 && reps * k > bestReps * bestK) { bestK = k; bestReps = reps; }
+    }
+    const len = bestK * bestReps;
+    const names = steps.slice(i, i + bestK).map((s) => e.byId.get(s.a.c)?.name ?? s.a.c);
+    out.push({ key: steps.slice(i, i + bestK).map(key).join('>'), label: names.join(' → '), from: i, to: i + len - 1, omens: steps[i].a.o ?? [], cycle: bestK > 1 ? bestReps : 0 });
+    i += len;
+  }
   return out;
 }
 
@@ -76,14 +91,14 @@ export function History() {
         const n = gr.to - gr.from + 1;
         const id = gr.from + ':' + gr.key;
         const isOpen = open[id] ?? n === 1;
-        const icon = g.icon(gr.label);
+        const icon = g.icon(gr.label.split(' → ')[0]);
         return (
           <div class="hgroup" key={id}>
             <div class={'hghead' + (cur >= gr.from && cur <= gr.to && !isOpen ? ' current' : '')}
               onClick={() => (n > 1 ? setOpen({ ...open, [id]: !isOpen }) : jumpTo(gr.from))}>
               {n > 1 && <span class="caret">{isOpen ? '▾' : '▸'}</span>}
               {icon && <img src={icon} width={20} height={20} alt="" />}
-              <span class="hglabel">{gr.label}{n > 1 && <b> ×{n}</b>}</span>
+              <span class="hglabel">{gr.label}{gr.cycle ? <b> ×{gr.cycle}</b> : n > 1 && <b> ×{n}</b>}</span>
               {gr.omens.length > 0 && <span class="homens">+ {gr.omens.map((o) => OMEN_BY_ID.get(o)?.name.replace('Omen of ', '')).join(', ')}</span>}
               <span class="hrange">{n > 1 ? `${gr.from + 1}–${gr.to + 1}` : ''}</span>
             </div>

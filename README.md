@@ -22,6 +22,7 @@
 - **Price check** — opens an official trade search prefilled with the item's base and modifiers.
 - **Modifier pool** — exact chance of each modifier family and tier for the next added modifier, filterable, for Normal/Greater/Perfect currency.
 - **Save & share without an account** — saves live in localStorage; a share link encodes *seed + start item + action list* and replays the craft exactly.
+- **Craft planner** — pick target modifiers (or use a pasted item as the target) and it finds the cheapest way to make it: it searches dozens of strategies (Transmute/Alchemy/Essence starts, Greater/Perfect currency, side omens, annul vs chaos vs whittling, perfect essences & alloys, throwing bad bases away), Monte-Carlos each with live prices in parallel Web Workers, and ranks them by expected cost per finished item — with step-by-step instructions, median/unlucky cost, currency shopping list, and a replay of a successful run you can step through.
 - **Strategy simulator** — define rules (“if magic and lacks T1 life → annul; if one mod → aug…”) and Monte-Carlo them in a Web Worker, or headless from the command line.
 
 ## How the data works
@@ -63,6 +64,24 @@ s.apply('transmute'); s.apply('aug'); s.apply('regal');
 s.apply('exalt', ['dextral_exaltation']);
 const res = runStrategy(eng, strategy, { runs: 10000, prices });
 ```
+
+### Craft planner (headless)
+
+```bash
+node dist-cli/cli.js plan --base "Iron Ring" --ilvl 82 --mod "maximum life:3" --mod "to fire resistance:2"
+node dist-cli/cli.js plan --item my-item.txt --slack 1     # target = a copied item (tiers may be 1 lower)
+```
+
+```
+#1  104 ex (0.42 div) per item · median 71.5 · p90 234 · 100% finish
+    Essence of the Body → exalt → annul · 1 on magic (new base when bad)
+      1. Orb of Transmutation on the normal base.
+      2. Make the magic item hold a target modifier: Orb of Augmentation into the empty slot; if anything unwanted rolls, throw it away and transmute a fresh base.
+      3. Essence of the Body to upgrade to rare with its guaranteed modifier.
+      ...
+```
+
+The planner is a policy (`nextAction` in `src/engine/optimizer.ts`) with tunable knobs, searched by successive halving. New strategy ideas plug in as extra knobs.
 
 ### Strategy format
 

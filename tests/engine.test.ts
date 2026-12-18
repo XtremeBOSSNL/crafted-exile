@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import {
   CraftEngine, CraftSession, GameData, counts, decodeShare, encodeShare, familiesOn, fromPayload, modLines, newItem,
-  parseItemText, runStrategy, toPayload, computeProps,
+  parseItemText, runStrategy, toPayload, computeProps, optimise, analyseTarget, resolveText,
 } from '../src/engine';
 
 const gd = new GameData(JSON.parse(readFileSync(new URL('../public/data/game.json', import.meta.url), 'utf8')));
@@ -220,5 +220,21 @@ describe('forgemarks', () => {
     s.apply('reforge');
     const blood = s.item.mods.find((r) => r.fr)!;
     expect(gd.mods[blood.m].d).toBe('conquerors');
+  });
+});
+
+describe('planner', () => {
+  it('finds a finishing strategy for a simple target', () => {
+    const base = gd.findBase('Iron Ring')!;
+    const res = optimise(eng, { base, ilvl: 82, quick: true, target: { conds: [{ text: 'maximum life', minTier: 4 }] } });
+    expect(res.length).toBeGreaterThan(0);
+    expect(res[0].successRate).toBeGreaterThan(0.9);
+    expect(isFinite(res[0].costPerSuccessEx)).toBe(true);
+  }, 60000);
+  it('rejects impossible targets', () => {
+    const base = gd.findBase('Iron Ring')!;
+    const conds = ['maximum life', 'maximum mana', 'evasion rating', 'increased fire damage'].map((t) => resolveText(gd, base, t));
+    const info = analyseTarget(gd, base, 82, { conds });
+    expect(info.problems.length).toBeGreaterThan(0);
   });
 });

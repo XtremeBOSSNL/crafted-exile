@@ -53,7 +53,8 @@ export function TopBar({ onPanel }: { onPanel: (p: string) => void }) {
           try { await navigator.clipboard.writeText(url); notify('Share link copied — it replays this exact craft'); } catch { prompt('Share link', url); }
         }}>Share</button>
         <button onClick={() => onPanel('saves')}>Saves</button>
-        <button onClick={() => onPanel('sim')} title="Monte-Carlo simulate a crafting strategy">Simulate</button>
+        <button class="primary" onClick={() => onPanel('plan')} title="Find the cheapest way to craft target modifiers">Planner</button>
+        <button onClick={() => onPanel('sim')} title="Monte-Carlo simulate your own crafting strategy">Simulate</button>
         <button onClick={() => onPanel('help')}>?</button>
       </div>
     </header>

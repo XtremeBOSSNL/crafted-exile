@@ -40,25 +40,37 @@ export interface RollOpts {
   pool?: [number, number][]; // override pool
 }
 
-export function eligibleMods(gd: GameData, it: Item, o: RollOpts = {}): [number, number][] {
+// fast family-blocking via a generation-stamped array (no Set allocation per roll)
+let famStamp: Int32Array | null = null;
+let famGen = 1;
+function markBlocked(gd: GameData, it: Item, extra?: Set<string>): number {
+  if (!famStamp || famStamp.length < gd.famId.size) famStamp = new Int32Array(gd.famId.size + 16);
+  const g = ++famGen;
+  for (const r of it.mods) if (r.m >= 0) for (const f of gd.modFams[r.m]) famStamp[f] = g;
+  if (extra) for (const f of extra) { const id = gd.famId.get(f); if (id !== undefined) famStamp[id] = g; }
+  return g;
+}
+
+/** Walk every modifier that could be added; returns total weight. cb receives (modIndex, weight). */
+function scanEligible(gd: GameData, it: Item, o: RollOpts, cb?: (i: number, w: number) => boolean | void): number {
   const open = o.sides ?? openSides(gd, it);
   const okP = open.includes(0), okS = open.includes(1);
-  const out: [number, number][] = [];
-  if (!okP && !okS) return out;
-  const blocked = new Set<number>();
-  for (const r of it.mods) if (r.m >= 0) for (const f of gd.modFams[r.m]) blocked.add(f);
-  if (o.extraFamilies) for (const f of o.extraFamilies) { const id = gd.famId.get(f); if (id !== undefined) blocked.add(id); }
+  if (!okP && !okS) return 0;
+  const g = markBlocked(gd, it, o.extraFamilies);
+  const st = famStamp!;
   const minL = o.minLevel ?? 0, maxL = Math.min(o.maxLevel ?? 999, it.ilvl);
+  let total = 0;
   if (o.pool) {
     for (const [i, w] of o.pool) {
       const m = gd.mods[i];
       const side = m.g === 'prefix' ? 0 : m.g === 'suffix' ? 1 : -1;
       if (side < 0 || (side === 0 ? !okP : !okS) || m.l > maxL || m.l < minL) continue;
-      if (gd.modFams[i].some((f) => blocked.has(f))) continue;
+      if (gd.modFams[i].some((f) => st[f] === g)) continue;
       if (o.tags && !m.tg.some((t) => o.tags!.has(t))) continue;
-      out.push([i, w]);
+      total += w;
+      if (cb && cb(i, w)) break;
     }
-    return out;
+    return total;
   }
   const c = gd.compiled(gd.bases[it.base].p);
   outer: for (let k = 0; k < c.n; k++) {
@@ -66,22 +78,40 @@ export function eligibleMods(gd: GameData, it: Item, o: RollOpts = {}): [number,
     if (lv > maxL || lv < minL) continue;
     if (c.side[k] === 0 ? !okP : !okS) continue;
     const fs = c.fam[k];
-    for (let j = 0; j < fs.length; j++) if (blocked.has(fs[j])) continue outer;
+    for (let j = 0; j < fs.length; j++) if (st[fs[j]] === g) continue outer;
     if (o.tags && !gd.mods[c.idx[k]].tg.some((t) => o.tags!.has(t))) continue;
-    out.push([c.idx[k], c.w[k]]);
+    total += c.w[k];
+    if (cb && cb(c.idx[k], c.w[k])) break;
   }
+  return total;
+}
+
+export function eligibleMods(gd: GameData, it: Item, o: RollOpts = {}): [number, number][] {
+  const out: [number, number][] = [];
+  scanEligible(gd, it, o, (i, w) => { out.push([i, w]); });
   return out;
 }
 
+export function hasEligible(gd: GameData, it: Item, o: RollOpts = {}): boolean {
+  let found = false;
+  scanEligible(gd, it, o, () => (found = true));
+  return found;
+}
+
 export function addRandomMod(gd: GameData, it: Item, rng: Rng, o: RollOpts = {}): ModRoll | null {
-  const sides = (o.sides ?? [0, 1]).filter((s) => openSides(gd, it).includes(s));
+  const open = openSides(gd, it);
+  const sides = (o.sides ?? [0, 1]).filter((s) => open.includes(s as 0 | 1)) as (0 | 1)[];
   if (!sides.length) return null;
-  const el = eligibleMods(gd, it, { ...o, sides });
-  const pick = rng.weighted(el, (e) => e[1]);
-  if (!pick) return null;
-  const r = rollValues(gd, pick[0], rng);
-  it.mods.push(r);
-  return r;
+  const oo = { ...o, sides };
+  const total = scanEligible(gd, it, oo);
+  if (total <= 0) return null;
+  let r = rng.next() * total;
+  let pick = -1;
+  scanEligible(gd, it, oo, (i, w) => { r -= w; if (r < 0) { pick = i; return true; } pick = i; });
+  if (pick < 0) return null;
+  const roll = rollValues(gd, pick, rng);
+  it.mods.push(roll);
+  return roll;
 }
 
 function sortMods(gd: GameData, it: Item) {
@@ -152,7 +182,7 @@ function augment(id: string, name: string, minLevel: number, group: CurrencyDef[
       const m = modifiable(it); if (m) return m;
       if (it.rarity !== 'magic') return 'Requires a Magic item';
       if (!openSides(gd, it).length) return 'Item has no open affix';
-      if (!eligibleMods(gd, it, { minLevel }).length) return 'No eligible modifiers';
+      if (!hasEligible(gd, it, { minLevel })) return 'No eligible modifiers';
       return null;
     },
     apply(gd, it, ctx, rng) {
@@ -173,7 +203,7 @@ function regal(id: string, name: string, minLevel: number, group: CurrencyDef['g
       const side = omenSide(ctx, 'sinistral_coronation', 'dextral_coronation');
       const tmp = { ...it, rarity: 'rare' as const };
       const tags = ctx.omens.has('homogenising_coronation') ? tagsOn(gd, it) : undefined;
-      if (!eligibleMods(gd, tmp, { minLevel, sides: side !== undefined ? [side] : undefined, tags }).length) return 'No eligible modifiers';
+      if (!hasEligible(gd, tmp, { minLevel, sides: side !== undefined ? [side] : undefined, tags })) return 'No eligible modifiers';
       return null;
     },
     apply(gd, it, ctx, rng) {
@@ -200,7 +230,7 @@ function exalt(id: string, name: string, minLevel: number, group: CurrencyDef['g
       const open = openSides(gd, it).filter((s) => side === undefined || s === side);
       if (!open.length) return side === undefined ? 'Item has no open affix' : `No open ${side ? 'suffix' : 'prefix'}`;
       const tags = ctx.omens.has('homogenising_exaltation') ? tagsOn(gd, it) : undefined;
-      if (!eligibleMods(gd, it, { minLevel, sides: open, tags }).length) return 'No eligible modifiers';
+      if (!hasEligible(gd, it, { minLevel, sides: open, tags })) return 'No eligible modifiers';
       return null;
     },
     apply(gd, it, ctx, rng) {
@@ -737,6 +767,20 @@ const reforge: CurrencyDef = {
   },
 };
 
+// Not a currency: start over on a fresh copy of the base (for "transmute and throw away" crafting).
+// Its cost is the price of a clean base, editable in the cost panel ("Fresh base").
+const rebase: CurrencyDef = {
+  id: 'rebase', name: 'Fresh base', group: 'special',
+  desc: 'Throw this item away and start again on a fresh normal base of the same type and item level',
+  check() { return null; },
+  apply(gd, it) {
+    const b = gd.bases[it.base];
+    it.rarity = 'normal'; it.name = undefined; it.mods = []; it.enchants = []; it.quality = 0; it.qtype = undefined;
+    it.corrupted = false; it.sanctified = false; it.foresee = false; it.sockets = undefined; it.runes = undefined;
+    it.implicits = b.im.map((m) => rollValues(gd, m));
+  },
+};
+
 // ---------------------------------------------------------------- registry
 export const OMENS: OmenDef[] = [
   { id: 'whittling', name: 'Omen of Whittling', for: 'Chaos', desc: 'Next Chaos Orb removes the lowest level modifier' },
@@ -804,6 +848,7 @@ export function buildCurrencies(gd: GameData): CurrencyDef[] {
     bone('ancient_collarbone', 'Ancient Collarbone', ['jewellery'], { minLevel: 40 }),
     bone('preserved_cranium', 'Preserved Cranium', ['jewel'], {}),
     reveal,
+    rebase,
     qualityCurrency('scrap', "Armourer's Scrap", 'Improves the quality of an armour', (gd, it) => gd.bases[it.base].cat === 'armour', 'armour'),
     qualityCurrency('whetstone', "Blacksmith's Whetstone", 'Improves the quality of a martial weapon',
       (gd, it) => gd.bases[it.base].cat === 'weapon' && !CASTER_WEAPONS.has(gd.bases[it.base].c) && gd.bases[it.base].c !== 'TrapTool', 'martial weapons'),

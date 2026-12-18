@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import { familiesOn, rangeText } from '../../engine';
-import { gd, item, tick } from '../state';
+import { gd, item, notify, tick } from '../state';
+import { planTarget } from './PlannerPanel';
+import { save } from '../state';
 
 const LEVELS: [string, number][] = [['Normal', 0], ['Greater (35+)', 35], ['Perfect (50+)', 50], ['Greater T/A (44+)', 44], ['Perfect T/A (70+)', 70]];
 
@@ -70,6 +72,12 @@ export function ModPool() {
                       <span class="tlvl">ilvl {t.lvl}</span>
                       <span class="tw">{t.w}</span>
                       <span class="fpct">{f.blocked ? '' : ((t.w / (data.totals[side] || 1)) * 100).toFixed(2) + '%'}</span>
+                      <button class="tadd" title="Add to the craft planner target (this tier or better)" onClick={() => {
+                        const m = g.mods[t.mod];
+                        const next = [...planTarget.value.filter((c) => !(c.family === m.f[0] && c.text === m.t)), { family: m.f[0], text: m.t, side: m.g as 'prefix' | 'suffix', minTier: t.tier }];
+                        planTarget.value = next; save('ce.planTarget', next);
+                        notify(`Added to planner target: T${t.tier}+ ${m.t.replace(/\{\d+\}/g, '#')}`);
+                      }}>＋</button>
                     </div>
                   ))}
                 </div>
